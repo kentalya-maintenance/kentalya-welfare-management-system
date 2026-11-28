@@ -84,44 +84,32 @@ export const appUsers = mysqlTable(
 
 // ============================================================
 // APPROVAL DELEGATIONS
-// Out of Office / Delegate Approval
 // ============================================================
 
 export const approvalDelegations = mysqlTable(
   'approval_delegations',
   {
     id: int('id').autoincrement().primaryKey(),
-
     delegatorUserId: int('delegator_user_id')
       .notNull()
       .references(() => appUsers.id),
-
     delegateUserId: int('delegate_user_id')
       .notNull()
       .references(() => appUsers.id),
-
     delegatorRole: varchar('delegator_role', { length: 50 }).notNull(),
-
     startDate: date('start_date', { mode: 'string' }).notNull(),
-
     endDate: date('end_date', { mode: 'string' }).notNull(),
-
     reason: text('reason'),
-
     status: mysqlEnum('status', ['active', 'cancelled'])
       .notNull()
       .default('active'),
-
     createdBy: int('created_by')
       .notNull()
       .references(() => appUsers.id),
-
     createdAt: datetime('created_at')
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`),
-
     cancelledAt: datetime('cancelled_at'),
-
     cancelledBy: int('cancelled_by').references(() => appUsers.id),
   },
   (table) => [
@@ -174,7 +162,7 @@ export const welfareJobCards = mysqlTable(
 
     language: mysqlEnum('language', ['en', 'sw']).default('en').notNull(),
 
-    // Job Card workflow and approval status
+    // Job card workflow
     status: mysqlEnum('status', [
       'draft',
       'assigned',
@@ -183,7 +171,9 @@ export const welfareJobCards = mysqlTable(
       'cancelled',
       'submitted',
       'supervisor_approved',
+      'senior_supervisor_approved',
       'hod_approved',
+      'returned_for_correction',
       'rejected',
     ])
       .default('draft')
@@ -192,7 +182,7 @@ export const welfareJobCards = mysqlTable(
     // Worker submission
     submittedAt: datetime('submitted_at'),
 
-    // Supervisor verification
+    // Supervisor approval
     supervisorApprovedBy: int('supervisor_approved_by'),
     supervisorApprovedAt: datetime('supervisor_approved_at'),
     supervisorComments: text('supervisor_comments'),
@@ -212,12 +202,29 @@ export const welfareJobCards = mysqlTable(
     supervisorAssessedBy: int('supervisor_assessed_by'),
     supervisorAssessedAt: datetime('supervisor_assessed_at'),
 
+    // Senior Supervisor approval
+    seniorSupervisorApprovedBy: int('senior_supervisor_approved_by'),
+    seniorSupervisorApprovedAt: datetime('senior_supervisor_approved_at'),
+    seniorSupervisorComments: text('senior_supervisor_comments'),
+
     // HOD final approval
     hodApprovedBy: int('hod_approved_by'),
     hodApprovedAt: datetime('hod_approved_at'),
     hodComments: text('hod_comments'),
 
-    // Rejection and return for correction
+    // Correction and resubmission tracking
+    correctionReturnStage: mysqlEnum('correction_return_stage', [
+      'supervisor',
+      'senior_supervisor',
+      'hod',
+    ]),
+    returnReason: text('return_reason'),
+    returnedBy: int('returned_by'),
+    returnedAt: datetime('returned_at'),
+    resubmittedAt: datetime('resubmitted_at'),
+    resubmissionCount: int('resubmission_count').default(0).notNull(),
+
+    // Rejection
     rejectedBy: int('rejected_by'),
     rejectedAt: datetime('rejected_at'),
     rejectionReason: text('rejection_reason'),
@@ -294,9 +301,97 @@ export const employeeSupervisorAssignments = mysqlTable(
 );
 
 // ============================================================
+// JOB CARD LOCATION SUPERVISORS
+// ============================================================
+
+export const jobCardLocationSupervisors = mysqlTable(
+  'job_card_location_supervisors',
+  {
+    id: int('id').autoincrement().primaryKey(),
+
+    section: varchar('section', { length: 255 }).notNull(),
+
+    specificArea: varchar('specific_area', { length: 255 }),
+
+    supervisorEmployeeId: int('supervisor_employee_id')
+      .notNull()
+      .references(() => employees.id, { onDelete: 'cascade' }),
+
+    assignedBy: int('assigned_by').references(() => appUsers.id, {
+      onDelete: 'set null',
+    }),
+
+    isActive: mysqlEnum('is_active', ['yes', 'no'])
+      .notNull()
+      .default('yes'),
+
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .onUpdateNow()
+      .notNull(),
+  },
+  (table) => [
+    index('job_card_location_section_idx').on(table.section),
+    index('job_card_location_supervisor_idx').on(
+      table.supervisorEmployeeId,
+    ),
+    index('job_card_location_active_idx').on(table.isActive),
+  ],
+);
+
+// ============================================================
+// JOB CARD APPROVAL HISTORY
+// ============================================================
+
+export const jobCardApprovalHistory = mysqlTable(
+  'job_card_approval_history',
+  {
+    id: int('id').autoincrement().primaryKey(),
+
+    jobCardId: int('job_card_id')
+      .notNull()
+      .references(() => welfareJobCards.id, { onDelete: 'cascade' }),
+
+    action: mysqlEnum('action', [
+      'submitted',
+      'returned_for_correction',
+      'resubmitted',
+      'supervisor_approved',
+      'senior_supervisor_approved',
+      'hod_approved',
+      'rejected',
+    ]).notNull(),
+
+    approvalStage: mysqlEnum('approval_stage', [
+      'worker',
+      'supervisor',
+      'senior_supervisor',
+      'hod',
+    ]).notNull(),
+
+    actorUserId: int('actor_user_id').references(() => appUsers.id, {
+      onDelete: 'set null',
+    }),
+
+    comments: text('comments'),
+
+    previousStatus: varchar('previous_status', { length: 50 }),
+
+    newStatus: varchar('new_status', { length: 50 }),
+
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('job_card_history_card_idx').on(table.jobCardId),
+    index('job_card_history_action_idx').on(table.action),
+    index('job_card_history_created_idx').on(table.createdAt),
+  ],
+);
+
+// ============================================================
 // WORK SCHEDULES
-// Each record represents one task, on a particular date.
-// An employee can have multiple tasks on the same day.
 // ============================================================
 
 export const workSchedules = mysqlTable(
@@ -344,8 +439,6 @@ export const workSchedules = mysqlTable(
 
 // ============================================================
 // WORK SCHEDULE ASSIGNMENTS
-// One task can be assigned to multiple employees.
-// An employee can receive multiple tasks on the same day.
 // ============================================================
 
 export const workScheduleAssignments = mysqlTable(
@@ -479,7 +572,6 @@ export const safetyReports = mysqlTable(
 
 // ============================================================
 // SAFETY CORRECTIVE ACTIONS
-// A report can have multiple corrective actions.
 // ============================================================
 
 export const safetyCorrectiveActions = mysqlTable(

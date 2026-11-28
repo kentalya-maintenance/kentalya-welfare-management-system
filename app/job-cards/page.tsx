@@ -16,7 +16,21 @@ import {
   ChevronRight,
   AlertCircle,
   Filter,
+  Pencil,
 } from 'lucide-react';
+
+type JobCardStatus =
+  | 'draft'
+  | 'assigned'
+  | 'in_progress'
+  | 'completed'
+  | 'cancelled'
+  | 'submitted'
+  | 'supervisor_approved'
+  | 'senior_supervisor_approved'
+  | 'hod_approved'
+  | 'returned_for_correction'
+  | 'rejected';
 
 type JobCard = {
   id: number;
@@ -27,37 +41,63 @@ type JobCard = {
   jobDate: string;
   jobDescription: string;
   section: string | null;
-  status: 'draft' | 'assigned' | 'in_progress' | 'completed' | 'cancelled';
+  status: JobCardStatus;
   language: 'en' | 'sw';
   createdAt: string;
+  returnReason?: string | null;
+  correctionReturnStage?: 'supervisor' | 'senior_supervisor' | 'hod' | null;
 };
 
 const statusOptions = [
   { value: 'all', label: 'All Job Cards' },
+  { value: 'returned_for_correction', label: 'Returned for Correction' },
+  { value: 'submitted', label: 'Submitted for Approval' },
+  { value: 'supervisor_approved', label: 'Supervisor Approved' },
+  { value: 'senior_supervisor_approved', label: 'Senior Supervisor Approved' },
+  { value: 'hod_approved', label: 'HOD Approved' },
   { value: 'draft', label: 'Draft' },
   { value: 'assigned', label: 'Assigned' },
   { value: 'in_progress', label: 'In Progress' },
   { value: 'completed', label: 'Completed' },
   { value: 'cancelled', label: 'Cancelled' },
+  { value: 'rejected', label: 'Rejected' },
 ];
 
 function getStatusStyle(status: string) {
   switch (status) {
     case 'completed':
+    case 'hod_approved':
       return 'bg-emerald-50 text-emerald-700 ring-emerald-600/20';
+
+    case 'supervisor_approved':
+      return 'bg-blue-50 text-blue-700 ring-blue-600/20';
+
+    case 'senior_supervisor_approved':
+      return 'bg-indigo-50 text-indigo-700 ring-indigo-600/20';
+
     case 'in_progress':
       return 'bg-blue-50 text-blue-700 ring-blue-600/20';
+
     case 'assigned':
       return 'bg-violet-50 text-violet-700 ring-violet-600/20';
+
+    case 'submitted':
+      return 'bg-cyan-50 text-cyan-700 ring-cyan-600/20';
+
+    case 'returned_for_correction':
+      return 'bg-orange-50 text-orange-700 ring-orange-600/20';
+
+    case 'rejected':
     case 'cancelled':
       return 'bg-red-50 text-red-700 ring-red-600/20';
+
     default:
       return 'bg-amber-50 text-amber-700 ring-amber-600/20';
   }
 }
 
 function formatStatus(status: string) {
-  return status.replace('_', ' ').replace(/\b\w/g, (letter) =>
+  return status.replace(/_/g, ' ').replace(/\b\w/g, (letter) =>
     letter.toUpperCase(),
   );
 }
@@ -74,6 +114,19 @@ function formatDate(value: string) {
     month: 'short',
     year: 'numeric',
   }).format(date);
+}
+
+function formatCorrectionStage(stage?: string | null) {
+  switch (stage) {
+    case 'supervisor':
+      return 'Location Supervisor';
+    case 'senior_supervisor':
+      return 'Senior Supervisor';
+    case 'hod':
+      return 'Head of Department';
+    default:
+      return 'Review stage';
+  }
 }
 
 export default function JobCardsPage() {
@@ -134,16 +187,28 @@ export default function JobCardsPage() {
     });
   }, [jobCards, search, selectedStatus]);
 
+  const returnedCount = jobCards.filter(
+    (card) => card.status === 'returned_for_correction',
+  ).length;
+
   const completedCount = jobCards.filter(
-    (card) => card.status === 'completed',
+    (card) =>
+      card.status === 'completed' ||
+      card.status === 'hod_approved',
   ).length;
 
   const activeCount = jobCards.filter(
-    (card) => card.status === 'in_progress',
+    (card) =>
+      card.status === 'in_progress' ||
+      card.status === 'submitted' ||
+      card.status === 'supervisor_approved' ||
+      card.status === 'senior_supervisor_approved',
   ).length;
 
   const pendingCount = jobCards.filter(
-    (card) => card.status === 'draft' || card.status === 'assigned',
+    (card) =>
+      card.status === 'draft' ||
+      card.status === 'assigned',
   ).length;
 
   return (
@@ -213,7 +278,7 @@ export default function JobCardsPage() {
         </section>
 
         {/* Statistics */}
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <p className="text-sm font-medium text-slate-500">
@@ -247,7 +312,7 @@ export default function JobCardsPage() {
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <p className="text-sm font-medium text-slate-500">
-                In Progress
+                Awaiting Approval
               </p>
               <span className="rounded-xl bg-blue-50 p-2.5 text-blue-700">
                 <RefreshCw size={19} />
@@ -256,13 +321,28 @@ export default function JobCardsPage() {
             <p className="mt-4 text-3xl font-bold text-slate-900">
               {activeCount}
             </p>
-            <p className="mt-1 text-xs text-slate-500">Active work activities</p>
+            <p className="mt-1 text-xs text-slate-500">Approval workflow</p>
+          </div>
+
+          <div className="rounded-2xl border border-orange-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-medium text-orange-700">
+                Returned
+              </p>
+              <span className="rounded-xl bg-orange-50 p-2.5 text-orange-700">
+                <AlertCircle size={19} />
+              </span>
+            </div>
+            <p className="mt-4 text-3xl font-bold text-slate-900">
+              {returnedCount}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">Require correction</p>
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <p className="text-sm font-medium text-slate-500">
-                Completed
+                Approved
               </p>
               <span className="rounded-xl bg-emerald-50 p-2.5 text-emerald-700">
                 <ClipboardList size={19} />
@@ -271,7 +351,7 @@ export default function JobCardsPage() {
             <p className="mt-4 text-3xl font-bold text-slate-900">
               {completedCount}
             </p>
-            <p className="mt-1 text-xs text-slate-500">Finished job cards</p>
+            <p className="mt-1 text-xs text-slate-500">Completed or HOD approved</p>
           </div>
         </section>
 
@@ -313,7 +393,7 @@ export default function JobCardsPage() {
                 />
               </div>
 
-              <div className="relative md:w-56">
+              <div className="relative md:w-64">
                 <Filter
                   size={17}
                   className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
@@ -388,7 +468,11 @@ export default function JobCardsPage() {
                 {filteredJobCards.map((card) => (
                   <article
                     key={card.id}
-                    className="group rounded-2xl border border-slate-200 p-4 transition hover:border-emerald-200 hover:bg-emerald-50/30 sm:p-5"
+                    className={`group rounded-2xl border p-4 transition sm:p-5 ${
+                      card.status === 'returned_for_correction'
+                        ? 'border-orange-200 bg-orange-50/40'
+                        : 'border-slate-200 hover:border-emerald-200 hover:bg-emerald-50/30'
+                    }`}
                   >
                     <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
                       <div className="min-w-0 flex-1">
@@ -434,15 +518,43 @@ export default function JobCardsPage() {
                             Section: {card.section}
                           </p>
                         )}
+
+                        {card.status === 'returned_for_correction' && (
+                          <div className="mt-4 rounded-xl border border-orange-200 bg-white p-4">
+                            <div className="flex items-center gap-2 text-sm font-bold text-orange-800">
+                              <AlertCircle size={17} />
+                              Correction Required
+                            </div>
+
+                            <p className="mt-2 text-sm leading-6 text-slate-700">
+                              {card.returnReason ||
+                                'This Job Card was returned for correction. Please review and update the information.'}
+                            </p>
+
+                            <p className="mt-2 text-xs font-medium text-orange-700">
+                              Returned by: {formatCorrectionStage(card.correctionReturnStage)}
+                            </p>
+
+                            <Link
+                              href={`/job-cards/new?edit=${card.id}`}
+                              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-700"
+                            >
+                              <Pencil size={16} />
+                              Edit & Resubmit
+                            </Link>
+                          </div>
+                        )}
                       </div>
 
-                      <Link
-                        href={`/job-cards/${card.id}`}
-                        className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition group-hover:border-emerald-300 group-hover:text-emerald-700 hover:bg-white"
-                      >
-                        View Details
-                        <ChevronRight size={16} />
-                      </Link>
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        <Link
+                          href={`/job-cards/${card.id}`}
+                          className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition group-hover:border-emerald-300 group-hover:text-emerald-700 hover:bg-white"
+                        >
+                          View Details
+                          <ChevronRight size={16} />
+                        </Link>
+                      </div>
                     </div>
                   </article>
                 ))}

@@ -15,6 +15,7 @@ import {
   Languages,
   Loader2,
   Lock,
+  RotateCcw,
 } from 'lucide-react';
 
 type Employee = {
@@ -27,6 +28,24 @@ type Employee = {
 };
 
 type Language = 'en' | 'sw';
+
+type JobCard = {
+  id: number;
+  jobCardNumber: string;
+  jobDate: string | Date;
+  jobDescription: string;
+  afterLunchWork: string | null;
+  section: string | null;
+  specificArea: string | null;
+  defectsEncountered: string | null;
+  status: string;
+  returnReason: string | null;
+  correctionReturnStage: string | null;
+  equipment?: {
+    equipmentName: string;
+    remarks: string | null;
+  }[];
+};
 
 const labels = {
   en: {
@@ -58,13 +77,22 @@ const labels = {
     safetyText: 'Use equipment safely. Wear appropriate protective equipment and report defects immediately.',
     cancel: 'Cancel',
     submit: 'Submit Daily Report',
+    resubmit: 'Resubmit Corrected Job Card',
     submitting: 'Submitting...',
     required: 'Please enter the work date and morning work details.',
     loading: 'Loading your employee information...',
     loadError: 'Unable to load your employee information.',
     success: 'Your daily work report has been submitted.',
-    approvalNote: 'After submission, your report will be sent to your supervisor for review and then to the Head of Department for approval.',
+    resubmitSuccess: 'Your corrected Job Card has been resubmitted.',
+    approvalNote: 'After submission, your report will be sent through the Job Card approval process.',
     locked: 'Loaded from your employee account',
+    returnTitle: 'Job Card Returned for Correction',
+    returnInstruction: 'Please correct the details below and resubmit your Job Card.',
+    returnReason: 'Reason for return',
+    loadingCard: 'Loading returned Job Card...',
+    cardError: 'Unable to load the returned Job Card.',
+    cardNumber: 'Job Card Number',
+    editTitle: 'Correct Returned Job Card',
   },
   sw: {
     title: 'Kadi ya Kazi ya Kila Siku',
@@ -95,15 +123,52 @@ const labels = {
     safetyText: 'Tumia vifaa kwa usalama. Vaa vifaa vya kujikinga na ripoti hitilafu mara moja.',
     cancel: 'Ghairi',
     submit: 'Wasilisha Ripoti ya Kila Siku',
+    resubmit: 'Wasilisha Tena Kadi Iliyorekebishwa',
     submitting: 'Inawasilisha...',
     required: 'Tafadhali weka tarehe na maelezo ya kazi ya asubuhi.',
     loading: 'Inapakia taarifa zako za mfanyakazi...',
     loadError: 'Imeshindwa kupakia taarifa zako za mfanyakazi.',
     success: 'Ripoti yako ya kazi imewasilishwa.',
-    approvalNote: 'Baada ya kuwasilisha, ripoti itatumwa kwa msimamizi wako kukaguliwa na kisha kwa Mkuu wa Idara kwa idhini.',
+    resubmitSuccess: 'Kadi yako iliyorekebishwa imewasilishwa tena.',
+    approvalNote: 'Baada ya kuwasilisha, ripoti yako itapitia mchakato wa idhini ya Kadi ya Kazi.',
     locked: 'Taarifa zimechukuliwa kutoka kwenye akaunti yako',
+    returnTitle: 'Kadi ya Kazi Imerejeshwa kwa Marekebisho',
+    returnInstruction: 'Tafadhali rekebisha taarifa hapa chini na uwasilishe tena Kadi yako ya Kazi.',
+    returnReason: 'Sababu ya kurejeshwa',
+    loadingCard: 'Inapakia Kadi ya Kazi iliyorejeshwa...',
+    cardError: 'Imeshindwa kupakia Kadi ya Kazi iliyorejeshwa.',
+    cardNumber: 'Nambari ya Kadi ya Kazi',
+    editTitle: 'Rekebisha Kadi ya Kazi Iliyorejeshwa',
   },
 };
+
+function formatDate(value: string | Date) {
+  if (value instanceof Date) {
+    return [
+      value.getFullYear(),
+      String(value.getMonth() + 1).padStart(2, '0'),
+      String(value.getDate()).padStart(2, '0'),
+    ].join('-');
+  }
+
+  const dateString = String(value || '');
+
+  if (/^\d{4}-\d{2}-\d{2}/.test(dateString)) {
+    return dateString.slice(0, 10);
+  }
+
+  const date = new Date(dateString);
+
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-');
+}
 
 export default function NewJobCardPage() {
   const router = useRouter();
@@ -112,6 +177,12 @@ export default function NewJobCardPage() {
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [employeeLoading, setEmployeeLoading] = useState(true);
   const [employeeError, setEmployeeError] = useState('');
+
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingNumber, setEditingNumber] = useState('');
+  const [returnReason, setReturnReason] = useState('');
+  const [returnStage, setReturnStage] = useState('');
+  const [cardLoading, setCardLoading] = useState(false);
 
   const [jobDate, setJobDate] = useState('');
   const [section, setSection] = useState('');
@@ -126,43 +197,104 @@ export default function NewJobCardPage() {
   const [success, setSuccess] = useState('');
 
   const t = labels[language];
+  const isEditing = editingId !== null;
 
   useEffect(() => {
-    const today = new Date();
-
-    setJobDate([
-      today.getFullYear(),
-      String(today.getMonth() + 1).padStart(2, '0'),
-      String(today.getDate()).padStart(2, '0'),
-    ].join('-'));
-
-    async function loadMyEmployee() {
+    async function loadPage() {
       try {
         setEmployeeLoading(true);
         setEmployeeError('');
 
-        const response = await fetch('/api/me/employee', {
+        const today = new Date();
+
+        setJobDate([
+          today.getFullYear(),
+          String(today.getMonth() + 1).padStart(2, '0'),
+          String(today.getDate()).padStart(2, '0'),
+        ].join('-'));
+
+        const employeeResponse = await fetch('/api/me/employee', {
           cache: 'no-store',
         });
 
-        const data = await response.json();
+        const employeeData = await employeeResponse.json();
 
-        if (!response.ok || !data.success) {
-          throw new Error(data.message || labels.en.loadError);
+        if (!employeeResponse.ok || !employeeData.success) {
+          throw new Error(employeeData.message || labels.en.loadError);
         }
 
-        setEmployee(data.employee);
-        setSection(data.employee.section || '');
+        setEmployee(employeeData.employee);
+        setSection(employeeData.employee.section || '');
+
+        // Read the optional Job Card ID from the URL.
+        const params = new URLSearchParams(window.location.search);
+        const editId = Number(params.get('edit'));
+
+        if (!params.has('edit')) {
+          return;
+        }
+
+        if (!Number.isInteger(editId) || editId <= 0) {
+          throw new Error('Invalid Job Card reference.');
+        }
+
+        setCardLoading(true);
+
+        const cardsResponse = await fetch('/api/job-cards', {
+          cache: 'no-store',
+        });
+
+        const cardsData = await cardsResponse.json();
+
+        if (!cardsResponse.ok || !cardsData.success) {
+          throw new Error(cardsData.message || labels.en.cardError);
+        }
+
+        const card = (cardsData.jobCards as JobCard[]).find(
+          (item) => item.id === editId,
+        );
+
+        if (!card) {
+          throw new Error(
+            'The requested Job Card could not be found in your account.',
+          );
+        }
+
+        if (card.status !== 'returned_for_correction') {
+          throw new Error(
+            'This Job Card has not been returned for correction.',
+          );
+        }
+
+        setEditingId(card.id);
+        setEditingNumber(card.jobCardNumber);
+        setReturnReason(card.returnReason || '');
+        setReturnStage(card.correctionReturnStage || '');
+
+        setJobDate(formatDate(card.jobDate));
+        setSection(card.section || '');
+        setSpecificArea(card.specificArea || '');
+        setMorningWork(card.jobDescription || '');
+        setEveningWork(card.afterLunchWork || '');
+        setDefectsEncountered(card.defectsEncountered || '');
+
+        const equipmentText = (card.equipment || [])
+          .map((item) => item.remarks || item.equipmentName)
+          .filter(Boolean)
+          .join('\n');
+
+        setToolsUsed(equipmentText);
       } catch (err) {
         setEmployeeError(
           err instanceof Error ? err.message : labels.en.loadError,
         );
       } finally {
         setEmployeeLoading(false);
+        setCardLoading(false);
       }
     }
 
-    loadMyEmployee();
+    loadPage();
   }, []);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -183,20 +315,16 @@ export default function NewJobCardPage() {
         jobDate,
         section: section || null,
         specificArea: specificArea.trim() || null,
-
-        // Morning work is saved in the existing jobDescription field.
         jobDescription: morningWork.trim(),
-
-        // Evening work is saved in the existing afterLunchWork field.
         afterLunchWork: eveningWork.trim() || null,
-
         toolsUsed: toolsUsed.trim(),
         defectsEncountered: defectsEncountered.trim() || null,
         language,
+        ...(isEditing ? { jobCardId: editingId } : {}),
       };
 
       const response = await fetch('/api/job-cards', {
-        method: 'POST',
+        method: isEditing ? 'PATCH' : 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
@@ -209,7 +337,11 @@ export default function NewJobCardPage() {
         throw new Error(data.message || 'Failed to submit daily report.');
       }
 
-      setSuccess(`${t.success} ${data.jobCardNumber || ''}`);
+      setSuccess(
+        isEditing
+          ? `${t.resubmitSuccess} ${data.jobCardNumber || editingNumber}`
+          : `${t.success} ${data.jobCardNumber || ''}`,
+      );
 
       window.setTimeout(() => {
         router.push('/job-cards');
@@ -274,7 +406,9 @@ export default function NewJobCardPage() {
             </Link>
 
             <div>
-              <h1 className="font-bold text-slate-900">{t.title}</h1>
+              <h1 className="font-bold text-slate-900">
+                {isEditing ? t.editTitle : t.title}
+              </h1>
               <p className="text-xs text-slate-500">{t.subtitle}</p>
             </div>
           </div>
@@ -300,7 +434,9 @@ export default function NewJobCardPage() {
             </div>
             <div>
               <p className="text-sm text-emerald-100">Welfare Department</p>
-              <h2 className="text-2xl font-bold">{t.title}</h2>
+              <h2 className="text-2xl font-bold">
+                {isEditing ? t.editTitle : t.title}
+              </h2>
             </div>
           </div>
           <p className="mt-4 max-w-2xl text-sm leading-6 text-emerald-50">
@@ -313,6 +449,50 @@ export default function NewJobCardPage() {
             <Loader2 size={20} className="animate-spin" />
             {t.loading}
           </div>
+        )}
+
+        {cardLoading && (
+          <div className="flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800">
+            <Loader2 size={20} className="animate-spin" />
+            {t.loadingCard}
+          </div>
+        )}
+
+        {isEditing && !cardLoading && (
+          <section className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50 p-5">
+            <div className="flex items-center gap-2 text-amber-900">
+              <RotateCcw size={21} />
+              <h3 className="font-bold">{t.returnTitle}</h3>
+            </div>
+
+            <p className="text-sm text-amber-900">
+              {t.returnInstruction}
+            </p>
+
+            <div className="rounded-xl border border-amber-200 bg-white p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                {t.cardNumber}
+              </p>
+              <p className="mt-1 font-bold text-slate-900">
+                {editingNumber}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-amber-200 bg-white p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">
+                {t.returnReason}
+              </p>
+              <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-800">
+                {returnReason || 'No return comments were provided.'}
+              </p>
+            </div>
+
+            {returnStage && (
+              <p className="text-xs text-amber-800">
+                Approval will resume at: {returnStage.replace(/_/g, ' ')}
+              </p>
+            )}
+          </section>
         )}
 
         {employeeError && (
@@ -413,7 +593,6 @@ export default function NewJobCardPage() {
             </div>
           </section>
 
-          {/* MORNING WORK */}
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
             <div className="mb-6 flex items-center gap-3 border-b border-slate-100 pb-4">
               <Clock3 className="text-emerald-700" size={21} />
@@ -436,7 +615,6 @@ export default function NewJobCardPage() {
             />
           </section>
 
-          {/* EVENING WORK */}
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
             <div className="mb-6 flex items-center gap-3 border-b border-slate-100 pb-4">
               <Clock3 className="text-emerald-700" size={21} />
@@ -458,7 +636,6 @@ export default function NewJobCardPage() {
             />
           </section>
 
-          {/* TOOLS AND EQUIPMENT */}
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
             <div className="mb-6 flex items-center gap-3 border-b border-slate-100 pb-4">
               <Wrench className="text-emerald-700" size={21} />
@@ -477,7 +654,6 @@ export default function NewJobCardPage() {
             />
           </section>
 
-          {/* DEFECTS AND PROBLEMS */}
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
             <div className="mb-6 flex items-center gap-3 border-b border-slate-100 pb-4">
               <AlertTriangle className="text-amber-600" size={21} />
@@ -517,15 +693,27 @@ export default function NewJobCardPage() {
 
             <button
               type="submit"
-              disabled={saving || employeeLoading || !employee}
+              disabled={
+                saving ||
+                employeeLoading ||
+                cardLoading ||
+                !employee ||
+                Boolean(employeeError)
+              }
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-7 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving ? (
                 <Loader2 size={18} className="animate-spin" />
+              ) : isEditing ? (
+                <RotateCcw size={18} />
               ) : (
                 <Send size={18} />
               )}
-              {saving ? t.submitting : t.submit}
+              {saving
+                ? t.submitting
+                : isEditing
+                  ? t.resubmit
+                  : t.submit}
             </button>
           </div>
         </form>

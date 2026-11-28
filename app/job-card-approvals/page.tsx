@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 
 import { getSession } from '@/lib/auth';
 import { hasPermission, PERMISSIONS } from '@/lib/permissions';
+
 import JobCardApprovalsClient from './job-card-approvals-client';
 
 async function JobCardApprovalsContent() {
@@ -13,17 +14,30 @@ async function JobCardApprovalsContent() {
     redirect('/login');
   }
 
+  // FIRST STAGE: SUPERVISOR
   const canVerify = hasPermission(
     session.role,
     PERMISSIONS.VERIFY_JOB_CARDS,
   );
 
+  // SECOND STAGE: SENIOR SUPERVISOR
+  const canSeniorApprove = hasPermission(
+    session.role,
+    PERMISSIONS.SENIOR_APPROVE_JOB_CARDS,
+  );
+
+  // FINAL STAGE: HEAD OF DEPARTMENT
   const canApprove = hasPermission(
     session.role,
     PERMISSIONS.APPROVE_JOB_CARDS,
   );
 
-  if (!canVerify && !canApprove) {
+  // SYSTEM ADMIN HAS ALL THREE PERMISSIONS.
+  if (
+    !canVerify &&
+    !canSeniorApprove &&
+    !canApprove
+  ) {
     redirect('/dashboard');
   }
 
@@ -32,6 +46,7 @@ async function JobCardApprovalsContent() {
       role={session.role}
       username={session.username}
       canVerify={canVerify}
+      canSeniorApprove={canSeniorApprove}
       canApprove={canApprove}
     />
   );
@@ -42,6 +57,7 @@ function JobCardApprovalsLoading() {
     <main className="flex min-h-screen items-center justify-center bg-[#f4f7f5]">
       <div className="text-center">
         <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-emerald-800 border-t-transparent" />
+
         <p className="text-sm text-gray-500">
           Loading Job Card Approvals...
         </p>

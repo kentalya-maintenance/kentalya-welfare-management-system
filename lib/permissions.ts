@@ -15,7 +15,8 @@ export const ROLES = {
   WELFARE_STAFF: 'welfare_staff',
 } as const;
 
-export type WelfareRole = (typeof ROLES)[keyof typeof ROLES];
+export type WelfareRole =
+  (typeof ROLES)[keyof typeof ROLES];
 
 // ============================================================
 // PERMISSION DEFINITIONS
@@ -39,8 +40,12 @@ export const PERMISSIONS = {
   ASSIGN_JOB_CARDS: 'assign_job_cards',
   EDIT_JOB_CARDS: 'edit_job_cards',
   SUBMIT_JOB_CARDS: 'submit_job_cards',
+
+  // THREE-STAGE JOB CARD APPROVAL
   VERIFY_JOB_CARDS: 'verify_job_cards',
+  SENIOR_APPROVE_JOB_CARDS: 'senior_approve_job_cards',
   APPROVE_JOB_CARDS: 'approve_job_cards',
+
   CANCEL_JOB_CARDS: 'cancel_job_cards',
 
   // EQUIPMENT AND DEFECTS
@@ -91,11 +96,14 @@ export type WelfarePermission =
 // ROLE PERMISSION MATRIX
 // ============================================================
 
-const ROLE_PERMISSIONS: Record<WelfareRole, WelfarePermission[]> = {
+const ROLE_PERMISSIONS: Record<
+  WelfareRole,
+  WelfarePermission[]
+> = {
+  // SYSTEM ADMINISTRATOR
   system_admin: Object.values(PERMISSIONS),
 
   // DIRECTOR
-  // READ-ONLY ACCESS TO WORK SCHEDULING AND REPORTS
   director: [
     PERMISSIONS.VIEW_DASHBOARD,
     PERMISSIONS.VIEW_ALL_WORK_SCHEDULES,
@@ -104,13 +112,13 @@ const ROLE_PERMISSIONS: Record<WelfareRole, WelfarePermission[]> = {
   ],
 
   // HEAD OF WELFARE DEPARTMENT
+  // FINAL JOB CARD APPROVAL
   head_of_department: [
     PERMISSIONS.VIEW_DASHBOARD,
     PERMISSIONS.VIEW_EMPLOYEES,
     PERMISSIONS.EDIT_EMPLOYEES,
 
     PERMISSIONS.VIEW_DEPARTMENT_JOB_CARDS,
-    PERMISSIONS.VERIFY_JOB_CARDS,
     PERMISSIONS.APPROVE_JOB_CARDS,
     PERMISSIONS.CANCEL_JOB_CARDS,
 
@@ -137,12 +145,13 @@ const ROLE_PERMISSIONS: Record<WelfareRole, WelfarePermission[]> = {
   ],
 
   // SENIOR SUPERVISOR
+  // SECOND APPROVAL STAGE
   senior_supervisor: [
     PERMISSIONS.VIEW_DASHBOARD,
     PERMISSIONS.VIEW_EMPLOYEES,
 
     PERMISSIONS.VIEW_DEPARTMENT_JOB_CARDS,
-    PERMISSIONS.VERIFY_JOB_CARDS,
+    PERMISSIONS.SENIOR_APPROVE_JOB_CARDS,
 
     PERMISSIONS.MANAGE_EQUIPMENT,
     PERMISSIONS.RECORD_DEFECTS,
@@ -166,6 +175,7 @@ const ROLE_PERMISSIONS: Record<WelfareRole, WelfarePermission[]> = {
   ],
 
   // WELFARE SUPERVISOR
+  // FIRST APPROVAL STAGE
   supervisor: [
     PERMISSIONS.VIEW_DASHBOARD,
     PERMISSIONS.VIEW_EMPLOYEES,
@@ -215,8 +225,12 @@ const ROLE_PERMISSIONS: Record<WelfareRole, WelfarePermission[]> = {
 // ROLE VALIDATION
 // ============================================================
 
-export function isValidRole(role: string): role is WelfareRole {
-  return Object.values(ROLES).includes(role as WelfareRole);
+export function isValidRole(
+  role: string,
+): role is WelfareRole {
+  return Object.values(ROLES).includes(
+    role as WelfareRole,
+  );
 }
 
 // ============================================================

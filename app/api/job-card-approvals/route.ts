@@ -7,18 +7,25 @@ import {
   inArray,
   lte,
   gte,
+  isNull,
+  or,
+  asc,
 } from 'drizzle-orm';
 
 import { db } from '@/db';
+
 import {
   appUsers,
   employees,
   welfareJobCards,
   jobCardEquipment,
   approvalDelegations,
+  jobCardLocationSupervisors,
+  jobCardApprovalHistory,
 } from '@/db/schema';
 
 import { getSession } from '@/lib/auth';
+
 import {
   hasPermission,
   PERMISSIONS,
@@ -37,6 +44,16 @@ const WORK_STATUSES = [
 
 type SupervisorWorkStatus = (typeof WORK_STATUSES)[number];
 
+type ApprovalStage =
+  | 'supervisor'
+  | 'senior_supervisor'
+  | 'hod';
+
+type ReviewAction =
+  | 'approve'
+  | 'return'
+  | 'reject';
+
 // ============================================================
 // HELPERS
 // ============================================================
@@ -45,6 +62,7 @@ async function getActiveReviewer(userId: number) {
   const [account] = await db
     .select({
       id: appUsers.id,
+      employeeId: appUsers.employeeId,
       username: appUsers.username,
       role: appUsers.role,
       isActive: appUsers.isActive,
@@ -61,7 +79,9 @@ async function getActiveReviewer(userId: number) {
 }
 
 async function getApproverNames(userIds: number[]) {
-  const uniqueIds = [...new Set(userIds.filter((id) => id > 0))];
+  const uniqueIds = [
+    ...new Set(userIds.filter((id) => id > 0)),
+  ];
 
   if (uniqueIds.length === 0) {
     return new Map<number, string>();
@@ -129,11 +149,22 @@ function getDelegatedPermissions(
         PERMISSIONS.VERIFY_JOB_CARDS,
       ),
     ),
+
     canApprove: delegations.some((delegation) =>
       hasPermission(
         delegation.delegatorRole,
         PERMISSIONS.APPROVE_JOB_CARDS,
       ),
+    ),
+
+    canSeniorApprove: delegations.some(
+      (delegation) =>
+        delegation.delegatorRole === 'senior_supervisor',
+    ),
+
+    canSupervisorReview: delegations.some(
+      (delegation) =>
+        delegation.delegatorRole === 'supervisor',
     ),
   };
 }
@@ -164,7 +195,8 @@ function delegationAuditComment(
   delegatorName: string,
   delegationId: number,
 ) {
-  const audit = `[Delegated authority: performed by the logged-in delegate on behalf of ${delegatorName}; delegation reference #${delegationId}.]`;
+  const audit =
+    `[Delegated authority: performed by the logged-in delegate on behalf of ${delegatorName}; delegation reference #${delegationId}.]`;
 
   return existingComments
     ? `${existingComments}\n\n${audit}`
@@ -172,8 +204,133 @@ function delegationAuditComment(
 }
 
 // ============================================================
+// LOCATION SUPERVISOR AUTHORIZATION
+// ============================================================
+
+async function isAssignedLocationSupervisor(
+  employeeId: number | null,
+  section: string | null,
+  specificArea: string | null,
+) {
+  if (!employeeId || !section) {
+    return false;
+  }
+
+  const assignments = await db
+    .select({
+      id: jobCardLocationSupervisors.id,
+      section: jobCardLocationSupervisors.section,
+      specificArea: jobCardLocationSupervisors.specificArea,
+    })
+    .from(jobCardLocationSupervisors)
+    .where(
+      and(
+        eq(
+          jobCardLocationSupervisors.supervisorEmployeeId,
+          employeeId,
+        ),
+        eq(jobCardLocationSupervisors.isActive, 'yes'),
+        eq(jobCardLocationSupervisors.section, section),
+        or(
+          isNull(jobCardLocationSupervisors.specificArea),
+          eq(
+            jobCardLocationSupervisors.specificArea,
+            specificArea || '',
+          ),
+        ),
+      ),
+    );
+
+  return assignments.length > 0;
+}
+
+// ============================================================
+// REVIEW AUTHORITY
+// ============================================================
+
+function getReviewAuthority(
+  account: {
+    role: string;
+    employeeId: number | null;
+  },
+  delegations: Awaited<ReturnType<typeof getActiveDelegations>>,
+) {
+  const directCanVerify = hasPermission(
+    account.role,
+    PERMISSIONS.VERIFY_JOB_CARDS,
+  );
+
+  const directCanApprove = hasPermission(
+    account.role,
+    PERMISSIONS.APPROVE_JOB_CARDS,
+  );
+
+  const delegated = getDelegatedPermissions(delegations);
+
+  const isSystemAdmin = account.role === 'system_admin';
+
+  const canSupervisorReview =
+    isSystemAdmin ||
+    (
+      account.role === 'supervisor' &&
+      directCanVerify
+    ) ||
+    delegated.canSupervisorReview;
+
+  const canSeniorApprove =
+    isSystemAdmin ||
+    account.role === 'senior_supervisor' ||
+    delegated.canSeniorApprove;
+
+  const canHodApprove =
+    isSystemAdmin ||
+    directCanApprove ||
+    delegated.canApprove;
+
+  return {
+    isSystemAdmin,
+    directCanVerify,
+    directCanApprove,
+    canSupervisorReview,
+    canSeniorApprove,
+    canHodApprove,
+    delegated,
+  };
+}
+
+// ============================================================
+// APPROVAL HISTORY HELPER
+// ============================================================
+
+async function recordApprovalHistory(
+  transaction: Parameters<
+    Parameters<typeof db.transaction>[0]
+  >[0],
+  values: {
+    jobCardId: number;
+    action:
+      | 'submitted'
+      | 'returned_for_correction'
+      | 'resubmitted'
+      | 'supervisor_approved'
+      | 'senior_supervisor_approved'
+      | 'hod_approved'
+      | 'rejected';
+    approvalStage: 'worker' | ApprovalStage;
+    actorUserId: number;
+    comments: string | null;
+    previousStatus: string;
+    newStatus: string;
+  },
+) {
+  await transaction
+    .insert(jobCardApprovalHistory)
+    .values(values);
+}
+
+// ============================================================
 // GET /api/job-card-approvals
-// LOAD APPROVAL INBOX
+// LOAD APPROVAL INBOX WITH COMPLETE APPROVAL HISTORY
 // ============================================================
 
 export async function GET() {
@@ -182,37 +339,42 @@ export async function GET() {
 
     if (!session) {
       return NextResponse.json(
-        { success: false, message: 'Please log in to continue.' },
+        {
+          success: false,
+          message: 'Please log in to continue.',
+        },
         { status: 401 },
       );
     }
 
-    const account = await getActiveReviewer(Number(session.userId));
+    const account = await getActiveReviewer(
+      Number(session.userId),
+    );
 
     if (!account) {
       return NextResponse.json(
-        { success: false, message: 'Your account is inactive or unavailable.' },
+        {
+          success: false,
+          message: 'Your account is inactive or unavailable.',
+        },
         { status: 403 },
       );
     }
 
-    const directCanVerify = hasPermission(
-      account.role,
-      PERMISSIONS.VERIFY_JOB_CARDS,
+    const activeDelegations = await getActiveDelegations(
+      account.id,
     );
 
-    const directCanApprove = hasPermission(
-      account.role,
-      PERMISSIONS.APPROVE_JOB_CARDS,
+    const authority = getReviewAuthority(
+      account,
+      activeDelegations,
     );
 
-    const activeDelegations = await getActiveDelegations(account.id);
-    const delegatedPermissions = getDelegatedPermissions(activeDelegations);
-
-    const canVerify = directCanVerify || delegatedPermissions.canVerify;
-    const canApprove = directCanApprove || delegatedPermissions.canApprove;
-
-    if (!canVerify && !canApprove) {
+    if (
+      !authority.canSupervisorReview &&
+      !authority.canSeniorApprove &&
+      !authority.canHodApprove
+    ) {
       return NextResponse.json(
         {
           success: false,
@@ -222,16 +384,7 @@ export async function GET() {
       );
     }
 
-    const allowedStatuses: ('submitted' | 'supervisor_approved')[] = [];
-
-    if (canVerify) {
-      allowedStatuses.push('submitted');
-    }
-
-    if (canApprove) {
-      allowedStatuses.push('supervisor_approved');
-    }
-
+    // Load all cards currently waiting for approval.
     const cards = await db
       .select({
         id: welfareJobCards.id,
@@ -244,10 +397,7 @@ export async function GET() {
         jobDescription: welfareJobCards.jobDescription,
         afterLunchWork: welfareJobCards.afterLunchWork,
         section: welfareJobCards.section,
-
-        // Specific work area selected by the worker.
         specificArea: welfareJobCards.specificArea,
-
         defectsEncountered: welfareJobCards.defectsEncountered,
         status: welfareJobCards.status,
         submittedAt: welfareJobCards.submittedAt,
@@ -257,14 +407,35 @@ export async function GET() {
         supervisorComments: welfareJobCards.supervisorComments,
 
         supervisorWorkStatus: welfareJobCards.supervisorWorkStatus,
+
         supervisorWorkAssessmentComments:
           welfareJobCards.supervisorWorkAssessmentComments,
+
         supervisorAssessedBy: welfareJobCards.supervisorAssessedBy,
         supervisorAssessedAt: welfareJobCards.supervisorAssessedAt,
+
+        seniorSupervisorApprovedBy:
+          welfareJobCards.seniorSupervisorApprovedBy,
+
+        seniorSupervisorApprovedAt:
+          welfareJobCards.seniorSupervisorApprovedAt,
+
+        seniorSupervisorComments:
+          welfareJobCards.seniorSupervisorComments,
 
         hodApprovedBy: welfareJobCards.hodApprovedBy,
         hodApprovedAt: welfareJobCards.hodApprovedAt,
         hodComments: welfareJobCards.hodComments,
+
+        correctionReturnStage:
+          welfareJobCards.correctionReturnStage,
+
+        returnReason: welfareJobCards.returnReason,
+        returnedBy: welfareJobCards.returnedBy,
+        returnedAt: welfareJobCards.returnedAt,
+
+        resubmittedAt: welfareJobCards.resubmittedAt,
+        resubmissionCount: welfareJobCards.resubmissionCount,
 
         createdAt: welfareJobCards.createdAt,
         department: employees.department,
@@ -276,83 +447,213 @@ export async function GET() {
       )
       .where(
         and(
-          inArray(welfareJobCards.status, allowedStatuses),
+          inArray(welfareJobCards.status, [
+            'submitted',
+            'supervisor_approved',
+            'senior_supervisor_approved',
+          ]),
           eq(employees.department, 'Welfare'),
           eq(employees.status, 'active'),
         ),
       )
       .orderBy(desc(welfareJobCards.submittedAt));
 
-    const cardIds = cards.map((card) => card.id);
+    // Apply stage-specific authorization.
+    const visibleCards = [];
 
-    const equipmentRecords = cardIds.length > 0
-      ? await db
-          .select({
-            id: jobCardEquipment.id,
-            jobCardId: jobCardEquipment.jobCardId,
-            equipmentName: jobCardEquipment.equipmentName,
-            quantity: jobCardEquipment.quantity,
-            remarks: jobCardEquipment.remarks,
-            conditionOnIssue: jobCardEquipment.conditionOnIssue,
-            conditionOnReturn: jobCardEquipment.conditionOnReturn,
-          })
-          .from(jobCardEquipment)
-          .where(inArray(jobCardEquipment.jobCardId, cardIds))
-      : [];
+    for (const card of cards) {
+      if (authority.isSystemAdmin) {
+        visibleCards.push(card);
+        continue;
+      }
 
-    const approverIds = cards.flatMap((card) => [
-      card.supervisorApprovedBy,
-      card.supervisorAssessedBy,
-      card.hodApprovedBy,
-    ]).filter(
-      (id): id is number => typeof id === 'number' && id > 0,
+      if (card.status === 'submitted') {
+        if (!authority.canSupervisorReview) {
+          continue;
+        }
+
+        const locationAssigned = await isAssignedLocationSupervisor(
+          account.employeeId,
+          card.section,
+          card.specificArea,
+        );
+
+        if (locationAssigned) {
+          visibleCards.push(card);
+        }
+
+        continue;
+      }
+
+      if (
+        card.status === 'supervisor_approved' &&
+        authority.canSeniorApprove
+      ) {
+        visibleCards.push(card);
+        continue;
+      }
+
+      if (
+        card.status === 'senior_supervisor_approved' &&
+        authority.canHodApprove
+      ) {
+        visibleCards.push(card);
+      }
+    }
+
+    const cardIds = visibleCards.map((card) => card.id);
+
+    // Load equipment for all visible Job Cards.
+    const equipmentRecords =
+      cardIds.length > 0
+        ? await db
+            .select({
+              id: jobCardEquipment.id,
+              jobCardId: jobCardEquipment.jobCardId,
+              equipmentName: jobCardEquipment.equipmentName,
+              quantity: jobCardEquipment.quantity,
+              remarks: jobCardEquipment.remarks,
+              conditionOnIssue: jobCardEquipment.conditionOnIssue,
+              conditionOnReturn: jobCardEquipment.conditionOnReturn,
+            })
+            .from(jobCardEquipment)
+            .where(
+              inArray(jobCardEquipment.jobCardId, cardIds),
+            )
+        : [];
+
+    // ----------------------------------------------------------
+    // LOAD COMPLETE APPROVAL HISTORY
+    // ----------------------------------------------------------
+
+    const historyRecords =
+      cardIds.length > 0
+        ? await db
+            .select({
+              id: jobCardApprovalHistory.id,
+              jobCardId: jobCardApprovalHistory.jobCardId,
+              action: jobCardApprovalHistory.action,
+              approvalStage: jobCardApprovalHistory.approvalStage,
+              actorUserId: jobCardApprovalHistory.actorUserId,
+              comments: jobCardApprovalHistory.comments,
+              previousStatus: jobCardApprovalHistory.previousStatus,
+              newStatus: jobCardApprovalHistory.newStatus,
+              createdAt: jobCardApprovalHistory.createdAt,
+            })
+            .from(jobCardApprovalHistory)
+            .where(
+              inArray(jobCardApprovalHistory.jobCardId, cardIds),
+            )
+            .orderBy(
+              asc(jobCardApprovalHistory.createdAt),
+              asc(jobCardApprovalHistory.id),
+            )
+        : [];
+
+    // Include historical actors when resolving names.
+    const historyActorIds = historyRecords.map(
+      (record) => record.actorUserId,
+    );
+
+    const approverIds = [
+      ...visibleCards.flatMap((card) => [
+        card.supervisorApprovedBy,
+        card.supervisorAssessedBy,
+        card.seniorSupervisorApprovedBy,
+        card.hodApprovedBy,
+        card.returnedBy,
+      ]),
+      ...historyActorIds,
+    ].filter(
+      (id): id is number =>
+        typeof id === 'number' && id > 0,
     );
 
     const approverNames = await getApproverNames(approverIds);
 
-    const jobCards = cards.map((card) => ({
-      ...card,
+    // Attach equipment, approval names and history to each card.
+    const jobCards = visibleCards.map((card) => {
+      const cardHistory = historyRecords
+        .filter((record) => record.jobCardId === card.id)
+        .map((record) => ({
+          ...record,
+          actorName:
+            approverNames.get(record.actorUserId) ||
+            `Account ${record.actorUserId}`,
+        }));
 
-      supervisorApprovedByName: card.supervisorApprovedBy
-        ? approverNames.get(card.supervisorApprovedBy) || null
-        : null,
+      return {
+        ...card,
 
-      supervisorAssessedByName: card.supervisorAssessedBy
-        ? approverNames.get(card.supervisorAssessedBy) || null
-        : null,
+        supervisorApprovedByName: card.supervisorApprovedBy
+          ? approverNames.get(card.supervisorApprovedBy) || null
+          : null,
 
-      hodApprovedByName: card.hodApprovedBy
-        ? approverNames.get(card.hodApprovedBy) || null
-        : null,
+        supervisorAssessedByName: card.supervisorAssessedBy
+          ? approverNames.get(card.supervisorAssessedBy) || null
+          : null,
 
-      equipment: equipmentRecords.filter(
-        (item) => item.jobCardId === card.id,
-      ),
-    }));
+        seniorSupervisorApprovedByName:
+          card.seniorSupervisorApprovedBy
+            ? approverNames.get(
+                card.seniorSupervisorApprovedBy,
+              ) || null
+            : null,
+
+        hodApprovedByName: card.hodApprovedBy
+          ? approverNames.get(card.hodApprovedBy) || null
+          : null,
+
+        returnedByName: card.returnedBy
+          ? approverNames.get(card.returnedBy) || null
+          : null,
+
+        equipment: equipmentRecords.filter(
+          (item) => item.jobCardId === card.id,
+        ),
+
+        history: cardHistory,
+      };
+    });
 
     return NextResponse.json({
       success: true,
       jobCards,
       total: jobCards.length,
+
       approvalAuthority: {
-        directCanVerify,
-        directCanApprove,
-        delegatedCanVerify: delegatedPermissions.canVerify,
-        delegatedCanApprove: delegatedPermissions.canApprove,
-        activeDelegations: activeDelegations.map((delegation) => ({
-          id: delegation.id,
-          delegatorUserId: delegation.delegatorUserId,
-          delegatorRole: delegation.delegatorRole,
-          startDate: delegation.startDate,
-          endDate: delegation.endDate,
-        })),
+        directCanVerify: authority.directCanVerify,
+        directCanApprove: authority.directCanApprove,
+
+        canSupervisorReview: authority.canSupervisorReview,
+        canSeniorApprove: authority.canSeniorApprove,
+        canHodApprove: authority.canHodApprove,
+
+        delegatedCanVerify: authority.delegated.canVerify,
+        delegatedCanApprove: authority.delegated.canApprove,
+
+        activeDelegations: activeDelegations.map(
+          (delegation) => ({
+            id: delegation.id,
+            delegatorUserId: delegation.delegatorUserId,
+            delegatorRole: delegation.delegatorRole,
+            startDate: delegation.startDate,
+            endDate: delegation.endDate,
+          }),
+        ),
       },
     });
   } catch (error) {
-    console.error('[GET /api/job-card-approvals] error:', error);
+    console.error(
+      '[GET /api/job-card-approvals] error:',
+      error,
+    );
 
     return NextResponse.json(
-      { success: false, message: 'Failed to retrieve Job Card approvals.' },
+      {
+        success: false,
+        message: 'Failed to retrieve Job Card approvals.',
+      },
       { status: 500 },
     );
   }
@@ -360,7 +661,20 @@ export async function GET() {
 
 // ============================================================
 // PATCH /api/job-card-approvals
-// APPROVE OR REJECT A JOB CARD
+//
+// ACTIONS:
+// approve
+// return
+// reject
+//
+// WORKFLOW:
+// submitted
+//   -> supervisor_approved
+//   -> senior_supervisor_approved
+//   -> hod_approved
+//
+// A return sends the card back to the worker while recording
+// the stage that must resume after resubmission.
 // ============================================================
 
 export async function PATCH(request: NextRequest) {
@@ -369,16 +683,24 @@ export async function PATCH(request: NextRequest) {
 
     if (!session) {
       return NextResponse.json(
-        { success: false, message: 'Please log in to continue.' },
+        {
+          success: false,
+          message: 'Please log in to continue.',
+        },
         { status: 401 },
       );
     }
 
-    const account = await getActiveReviewer(Number(session.userId));
+    const account = await getActiveReviewer(
+      Number(session.userId),
+    );
 
     if (!account) {
       return NextResponse.json(
-        { success: false, message: 'Your account is inactive or unavailable.' },
+        {
+          success: false,
+          message: 'Your account is inactive or unavailable.',
+        },
         { status: 403 },
       );
     }
@@ -386,31 +708,59 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json();
 
     const jobCardId = Number(body.jobCardId);
-    const action = String(body.action || '').trim();
-    const comments = String(body.comments || '').trim();
 
-    const workStatus = String(body.workStatus || '').trim();
+    const action = String(
+      body.action || '',
+    ).trim() as ReviewAction;
+
+    const comments = String(
+      body.comments || '',
+    ).trim();
+
+    const workStatus = String(
+      body.workStatus || '',
+    ).trim();
+
     const workAssessmentComments = String(
       body.workAssessmentComments || '',
     ).trim();
 
-    if (!Number.isInteger(jobCardId) || jobCardId <= 0) {
+    if (
+      !Number.isInteger(jobCardId) ||
+      jobCardId <= 0
+    ) {
       return NextResponse.json(
-        { success: false, message: 'A valid Job Card ID is required.' },
+        {
+          success: false,
+          message: 'A valid Job Card ID is required.',
+        },
         { status: 400 },
       );
     }
 
-    if (!['approve', 'reject'].includes(action)) {
+    if (
+      !['approve', 'return', 'reject'].includes(action)
+    ) {
       return NextResponse.json(
-        { success: false, message: 'Invalid review action.' },
+        {
+          success: false,
+          message: 'Invalid review action.',
+        },
         { status: 400 },
       );
     }
 
-    if (action === 'reject' && !comments) {
+    if (
+      (action === 'return' || action === 'reject') &&
+      !comments
+    ) {
       return NextResponse.json(
-        { success: false, message: 'Please provide a reason for rejection.' },
+        {
+          success: false,
+          message: action === 'return'
+            ? 'Please explain what the worker must correct.'
+            : 'Please provide a reason for rejection.',
+        },
         { status: 400 },
       );
     }
@@ -419,6 +769,8 @@ export async function PATCH(request: NextRequest) {
       .select({
         id: welfareJobCards.id,
         status: welfareJobCards.status,
+        section: welfareJobCards.section,
+        specificArea: welfareJobCards.specificArea,
       })
       .from(welfareJobCards)
       .innerJoin(
@@ -436,146 +788,113 @@ export async function PATCH(request: NextRequest) {
 
     if (!jobCard) {
       return NextResponse.json(
-        { success: false, message: 'Job Card not found.' },
+        {
+          success: false,
+          message: 'Job Card not found.',
+        },
         { status: 404 },
       );
     }
 
-    const directCanVerify = hasPermission(
-      account.role,
-      PERMISSIONS.VERIFY_JOB_CARDS,
+    const activeDelegations = await getActiveDelegations(
+      account.id,
     );
 
-    const directCanApprove = hasPermission(
-      account.role,
-      PERMISSIONS.APPROVE_JOB_CARDS,
+    const authority = getReviewAuthority(
+      account,
+      activeDelegations,
     );
 
-    const activeDelegations = await getActiveDelegations(account.id);
+    // ----------------------------------------------------------
+    // DETERMINE CURRENT APPROVAL STAGE
+    // ----------------------------------------------------------
 
-    // ----------------------------------------------------------
-    // SUPERVISOR REVIEW
-    // submitted -> supervisor_approved or rejected
-    // ----------------------------------------------------------
+    let approvalStage: ApprovalStage;
+
+    let nextStatus:
+      | 'supervisor_approved'
+      | 'senior_supervisor_approved'
+      | 'hod_approved'
+      | 'returned_for_correction'
+      | 'rejected';
+
+    let historyAction:
+      | 'supervisor_approved'
+      | 'senior_supervisor_approved'
+      | 'hod_approved'
+      | 'returned_for_correction'
+      | 'rejected';
+
+    let matchingDelegation:
+      | (typeof activeDelegations)[number]
+      | undefined;
 
     if (jobCard.status === 'submitted') {
-      const matchingDelegation = activeDelegations.find((delegation) =>
-        hasPermission(
-          delegation.delegatorRole,
-          PERMISSIONS.VERIFY_JOB_CARDS,
-        ),
-      );
+      approvalStage = 'supervisor';
 
-      const canPerformSupervisorReview =
-        directCanVerify || Boolean(matchingDelegation);
-
-      if (!canPerformSupervisorReview) {
+      if (!authority.canSupervisorReview) {
         return NextResponse.json(
           {
             success: false,
-            message: 'You are not authorised to verify this Job Card.',
+            message: 'You are not authorised to review this Job Card as its Supervisor.',
           },
           { status: 403 },
         );
       }
 
-      if (
-        action === 'approve' &&
-        !WORK_STATUSES.includes(workStatus as SupervisorWorkStatus)
-      ) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: 'Please select the work completion status before approving this Job Card.',
-          },
-          { status: 400 },
+      if (!authority.isSystemAdmin) {
+        const locationAssigned = await isAssignedLocationSupervisor(
+          account.employeeId,
+          jobCard.section,
+          jobCard.specificArea,
         );
+
+        if (!locationAssigned) {
+          return NextResponse.json(
+            {
+              success: false,
+              message: 'You are not assigned as a Supervisor for this Job Card location.',
+            },
+            { status: 403 },
+          );
+        }
       }
 
-      let auditComments = comments || null;
-
-      if (!directCanVerify && matchingDelegation) {
-        const delegatorName = await getDelegatorName(
-          matchingDelegation.delegatorUserId,
-        );
-
-        auditComments = delegationAuditComment(
-          comments,
-          delegatorName,
-          matchingDelegation.id,
-        );
-      }
-
-      const updateValues =
-        action === 'approve'
-          ? {
-              status: 'supervisor_approved' as const,
-              supervisorApprovedBy: account.id,
-              supervisorApprovedAt: new Date(),
-              supervisorComments: auditComments,
-              supervisorWorkStatus: workStatus as SupervisorWorkStatus,
-              supervisorWorkAssessmentComments:
-                workAssessmentComments || null,
-              supervisorAssessedBy: account.id,
-              supervisorAssessedAt: new Date(),
-            }
-          : {
-              status: 'rejected' as const,
-              rejectedBy: account.id,
-              rejectedAt: new Date(),
-              rejectionReason: auditComments || comments,
-            };
-
-      const result = await db
-        .update(welfareJobCards)
-        .set(updateValues)
-        .where(
-          and(
-            eq(welfareJobCards.id, jobCardId),
-            eq(welfareJobCards.status, 'submitted'),
-          ),
-        );
-
-      if (result[0].affectedRows === 0) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: 'This Job Card has already been reviewed. Please refresh your inbox.',
-          },
-          { status: 409 },
-        );
-      }
-
-      return NextResponse.json({
-        success: true,
-        message:
-          action === 'approve'
-            ? 'Job Card assessed and forwarded to the HOD.'
-            : 'Job Card rejected. The worker must correct and resubmit it.',
-        status: action === 'approve' ? 'supervisor_approved' : 'rejected',
-        performedBy: account.username,
-        delegated: !directCanVerify && Boolean(matchingDelegation),
-        workStatus: action === 'approve' ? workStatus : null,
-      });
-    }
-
-    // ----------------------------------------------------------
-    // HOD REVIEW
-    // supervisor_approved -> hod_approved or rejected
-    // ----------------------------------------------------------
-
-    if (jobCard.status === 'supervisor_approved') {
-      const matchingDelegation = activeDelegations.find((delegation) =>
-        hasPermission(
-          delegation.delegatorRole,
-          PERMISSIONS.APPROVE_JOB_CARDS,
-        ),
+      matchingDelegation = activeDelegations.find(
+        (delegation) =>
+          delegation.delegatorRole === 'supervisor',
       );
 
-      const canPerformHodReview =
-        directCanApprove || Boolean(matchingDelegation);
+      nextStatus = 'supervisor_approved';
+      historyAction = 'supervisor_approved';
+    } else if (
+      jobCard.status === 'supervisor_approved'
+    ) {
+      approvalStage = 'senior_supervisor';
 
-      if (!canPerformHodReview) {
+      if (!authority.canSeniorApprove) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: 'Only an authorised Senior Supervisor may review this Job Card at this stage.',
+          },
+          { status: 403 },
+        );
+      }
+
+      matchingDelegation = activeDelegations.find(
+        (delegation) =>
+          delegation.delegatorRole === 'senior_supervisor',
+      );
+
+      nextStatus = 'senior_supervisor_approved';
+      historyAction = 'senior_supervisor_approved';
+    } else if (
+      jobCard.status === 'senior_supervisor_approved'
+    ) {
+      approvalStage = 'hod';
+
+      if (!authority.canHodApprove) {
         return NextResponse.json(
           {
             success: false,
@@ -585,79 +904,228 @@ export async function PATCH(request: NextRequest) {
         );
       }
 
-      let auditComments = comments || null;
+      matchingDelegation = activeDelegations.find(
+        (delegation) =>
+          hasPermission(
+            delegation.delegatorRole,
+            PERMISSIONS.APPROVE_JOB_CARDS,
+          ),
+      );
 
-      if (!directCanApprove && matchingDelegation) {
-        const delegatorName = await getDelegatorName(
-          matchingDelegation.delegatorUserId,
-        );
+      nextStatus = 'hod_approved';
+      historyAction = 'hod_approved';
+    } else {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'This Job Card is not currently awaiting approval.',
+        },
+        { status: 409 },
+      );
+    }
 
-        auditComments = delegationAuditComment(
-          comments,
-          delegatorName,
-          matchingDelegation.id,
-        );
+    // ----------------------------------------------------------
+    // VALIDATE SUPERVISOR WORK ASSESSMENT
+    // ----------------------------------------------------------
+
+    if (
+      action === 'approve' &&
+      approvalStage === 'supervisor' &&
+      !WORK_STATUSES.includes(
+        workStatus as SupervisorWorkStatus,
+      )
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Please select the work completion status before approving this Job Card.',
+        },
+        { status: 400 },
+      );
+    }
+
+    // ----------------------------------------------------------
+    // DELEGATION AUDIT
+    // ----------------------------------------------------------
+
+    let auditComments: string | null = comments || null;
+
+    if (matchingDelegation) {
+      const delegatorName = await getDelegatorName(
+        matchingDelegation.delegatorUserId,
+      );
+
+      auditComments = delegationAuditComment(
+        comments,
+        delegatorName,
+        matchingDelegation.id,
+      );
+    }
+
+    const now = new Date();
+
+    // ----------------------------------------------------------
+    // PREPARE DATABASE UPDATE
+    // ----------------------------------------------------------
+
+    let updateValues: Record<string, unknown>;
+
+    let finalStatus: string;
+
+    if (action === 'return') {
+      finalStatus = 'returned_for_correction';
+
+      updateValues = {
+        status: 'returned_for_correction',
+        correctionReturnStage: approvalStage,
+        returnReason: auditComments || comments,
+        returnedBy: account.id,
+        returnedAt: now,
+      };
+
+      historyAction = 'returned_for_correction';
+    } else if (action === 'reject') {
+      finalStatus = 'rejected';
+
+      updateValues = {
+        status: 'rejected',
+        rejectedBy: account.id,
+        rejectedAt: now,
+        rejectionReason: auditComments || comments,
+      };
+
+      historyAction = 'rejected';
+    } else {
+      finalStatus = nextStatus;
+
+      if (approvalStage === 'supervisor') {
+        updateValues = {
+          status: 'supervisor_approved',
+          supervisorApprovedBy: account.id,
+          supervisorApprovedAt: now,
+          supervisorComments: auditComments,
+
+          supervisorWorkStatus:
+            workStatus as SupervisorWorkStatus,
+
+          supervisorWorkAssessmentComments:
+            workAssessmentComments || null,
+
+          supervisorAssessedBy: account.id,
+          supervisorAssessedAt: now,
+        };
+      } else if (
+        approvalStage === 'senior_supervisor'
+      ) {
+        updateValues = {
+          status: 'senior_supervisor_approved',
+          seniorSupervisorApprovedBy: account.id,
+          seniorSupervisorApprovedAt: now,
+          seniorSupervisorComments: auditComments,
+        };
+      } else {
+        updateValues = {
+          status: 'hod_approved',
+          hodApprovedBy: account.id,
+          hodApprovedAt: now,
+          hodComments: auditComments,
+        };
       }
+    }
 
-      const updateValues =
-        action === 'approve'
-          ? {
-              status: 'hod_approved' as const,
-              hodApprovedBy: account.id,
-              hodApprovedAt: new Date(),
-              hodComments: auditComments,
-            }
-          : {
-              status: 'rejected' as const,
-              rejectedBy: account.id,
-              rejectedAt: new Date(),
-              rejectionReason: auditComments || comments,
-            };
+    // ----------------------------------------------------------
+    // SAVE UPDATE AND HISTORY TOGETHER
+    // ----------------------------------------------------------
 
-      const result = await db
+    const result = await db.transaction(async (transaction) => {
+      const updateResult = await transaction
         .update(welfareJobCards)
         .set(updateValues)
         .where(
           and(
             eq(welfareJobCards.id, jobCardId),
-            eq(welfareJobCards.status, 'supervisor_approved'),
+            eq(welfareJobCards.status, jobCard.status),
           ),
         );
 
-      if (result[0].affectedRows === 0) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: 'This Job Card has already been reviewed. Please refresh your inbox.',
-          },
-          { status: 409 },
-        );
+      if (updateResult[0].affectedRows === 0) {
+        return false;
       }
 
-      return NextResponse.json({
-        success: true,
-        message:
+      await recordApprovalHistory(transaction, {
+        jobCardId,
+        action: historyAction,
+        approvalStage,
+        actorUserId: account.id,
+        comments:
           action === 'approve'
-            ? 'Job Card has received final HOD approval.'
-            : 'Job Card rejected by HOD.',
-        status: action === 'approve' ? 'hod_approved' : 'rejected',
-        performedBy: account.username,
-        delegated: !directCanApprove && Boolean(matchingDelegation),
+            ? auditComments
+            : auditComments || comments,
+        previousStatus: jobCard.status,
+        newStatus: finalStatus,
       });
+
+      return true;
+    });
+
+    if (!result) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'This Job Card has already been reviewed. Please refresh your inbox.',
+        },
+        { status: 409 },
+      );
     }
+
+    // ----------------------------------------------------------
+    // SUCCESS RESPONSE
+    // ----------------------------------------------------------
+
+    let message: string;
+
+    if (action === 'return') {
+      message =
+        'Job Card returned to the worker for correction. The approval stage has been recorded.';
+    } else if (action === 'reject') {
+      message = 'Job Card rejected.';
+    } else if (approvalStage === 'supervisor') {
+      message =
+        'Supervisor assessment completed. Job Card forwarded to the Senior Supervisor.';
+    } else if (
+      approvalStage === 'senior_supervisor'
+    ) {
+      message =
+        'Senior Supervisor approval completed. Job Card forwarded to the Head of Department.';
+    } else {
+      message =
+        'Job Card has received final Head of Department approval.';
+    }
+
+    return NextResponse.json({
+      success: true,
+      message,
+      status: finalStatus,
+      approvalStage,
+      performedBy: account.username,
+      delegated: Boolean(matchingDelegation),
+      workStatus:
+        action === 'approve' &&
+        approvalStage === 'supervisor'
+          ? workStatus
+          : null,
+    });
+  } catch (error) {
+    console.error(
+      '[PATCH /api/job-card-approvals] error:',
+      error,
+    );
 
     return NextResponse.json(
       {
         success: false,
-        message: 'You are not authorised to perform this action at the current approval stage.',
+        message: 'Failed to process Job Card review.',
       },
-      { status: 403 },
-    );
-  } catch (error) {
-    console.error('[PATCH /api/job-card-approvals] error:', error);
-
-    return NextResponse.json(
-      { success: false, message: 'Failed to process Job Card review.' },
       { status: 500 },
     );
   }

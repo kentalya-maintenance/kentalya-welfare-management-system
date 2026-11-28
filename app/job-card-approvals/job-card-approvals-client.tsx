@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+
 import {
   ArrowLeft,
   ClipboardCheck,
@@ -20,7 +21,12 @@ import {
   MessageSquare,
   ShieldCheck,
   UserCheck,
+  RotateCcw,
 } from 'lucide-react';
+
+// ============================================================
+// TYPES
+// ============================================================
 
 type EquipmentItem = {
   id: number;
@@ -30,6 +36,19 @@ type EquipmentItem = {
   remarks: string | null;
   conditionOnIssue: string | null;
   conditionOnReturn: string | null;
+};
+
+type ApprovalHistoryItem = {
+  id: number;
+  jobCardId: number;
+  action: string;
+  approvalStage: string;
+  actorUserId: number;
+  actorName: string;
+  comments: string | null;
+  previousStatus: string | null;
+  newStatus: string | null;
+  createdAt: string;
 };
 
 type WorkStatus =
@@ -62,20 +81,38 @@ type JobCard = {
   createdAt: string;
   department: string | null;
   equipment: EquipmentItem[];
+  history?: ApprovalHistoryItem[];
 
   supervisorApprovedByName?: string | null;
   supervisorApprovedAt?: string | null;
   supervisorAssessedByName?: string | null;
+
+  seniorSupervisorApprovedByName?: string | null;
+  seniorSupervisorApprovedAt?: string | null;
+  seniorSupervisorComments?: string | null;
+
   hodApprovedByName?: string | null;
   hodApprovedAt?: string | null;
+
+  returnReason?: string | null;
+  correctionReturnStage?: string | null;
+  returnedAt?: string | null;
+  resubmissionCount?: number;
 };
 
 type Props = {
   role: string;
   username: string;
   canVerify: boolean;
+  canSeniorApprove: boolean;
   canApprove: boolean;
 };
+
+type ReviewAction = 'approve' | 'reject' | 'return';
+
+// ============================================================
+// WORK STATUS
+// ============================================================
 
 const WORK_STATUS_OPTIONS: {
   value: WorkStatus;
@@ -88,29 +125,153 @@ const WORK_STATUS_OPTIONS: {
 ];
 
 function getWorkStatusLabel(status: WorkStatus | null) {
-  return WORK_STATUS_OPTIONS.find((item) => item.value === status)?.label
-    || 'Not assessed';
+  return (
+    WORK_STATUS_OPTIONS.find((item) => item.value === status)?.label ||
+    'Not assessed'
+  );
 }
 
 function getWorkStatusStyle(status: WorkStatus | null) {
   switch (status) {
     case 'completed':
       return 'bg-emerald-50 text-emerald-700 ring-emerald-600/20';
+
     case 'in_progress':
       return 'bg-blue-50 text-blue-700 ring-blue-600/20';
+
     case 'on_hold':
       return 'bg-amber-50 text-amber-700 ring-amber-600/20';
+
     case 'not_completed':
       return 'bg-rose-50 text-rose-700 ring-rose-600/20';
+
     default:
       return 'bg-gray-100 text-gray-600 ring-gray-500/20';
   }
 }
 
+// ============================================================
+// APPROVAL HISTORY HELPERS
+// ============================================================
+
+function getHistoryActionLabel(action: string) {
+  const labels: Record<string, string> = {
+    submitted: 'Job Card submitted',
+    returned_for_correction: 'Returned for correction',
+    resubmitted: 'Job Card resubmitted',
+    supervisor_approved: 'Supervisor verification completed',
+    senior_supervisor_approved:
+      'Senior Supervisor approval completed',
+    hod_approved: 'HOD final approval completed',
+    rejected: 'Job Card rejected',
+  };
+
+  return labels[action] || action.replaceAll('_', ' ');
+}
+
+function getHistoryActionStyle(action: string) {
+  switch (action) {
+    case 'submitted':
+    case 'resubmitted':
+      return 'bg-blue-100 text-blue-700';
+
+    case 'returned_for_correction':
+      return 'bg-orange-100 text-orange-700';
+
+    case 'supervisor_approved':
+    case 'hod_approved':
+      return 'bg-emerald-100 text-emerald-700';
+
+    case 'senior_supervisor_approved':
+      return 'bg-purple-100 text-purple-700';
+
+    case 'rejected':
+      return 'bg-rose-100 text-rose-700';
+
+    default:
+      return 'bg-gray-100 text-gray-600';
+  }
+}
+
+// ============================================================
+// APPROVAL STAGE HELPERS
+// ============================================================
+
+function getStageLabel(status: string) {
+  switch (status) {
+    case 'submitted':
+      return 'Awaiting Supervisor verification';
+
+    case 'supervisor_approved':
+      return 'Awaiting Senior Supervisor approval';
+
+    case 'senior_supervisor_approved':
+      return 'Awaiting HOD final approval';
+
+    case 'returned_for_correction':
+      return 'Returned for correction';
+
+    case 'hod_approved':
+      return 'Fully approved';
+
+    case 'rejected':
+      return 'Rejected';
+
+    default:
+      return status.replaceAll('_', ' ');
+  }
+}
+
+function getStageDescription(status: string) {
+  switch (status) {
+    case 'submitted':
+      return 'Review the work report, assess completion status and verify the work performed.';
+
+    case 'supervisor_approved':
+      return 'Review the Supervisor verification and decide whether to approve or return the report.';
+
+    case 'senior_supervisor_approved':
+      return 'Review the previous approvals and give final departmental approval.';
+
+    default:
+      return 'Review the submitted Welfare Job Card.';
+  }
+}
+
+function getStageBadgeStyle(status: string) {
+  switch (status) {
+    case 'submitted':
+      return 'bg-amber-50 text-amber-700 ring-amber-600/20';
+
+    case 'supervisor_approved':
+      return 'bg-blue-50 text-blue-700 ring-blue-600/20';
+
+    case 'senior_supervisor_approved':
+      return 'bg-purple-50 text-purple-700 ring-purple-600/20';
+
+    case 'hod_approved':
+      return 'bg-emerald-50 text-emerald-700 ring-emerald-600/20';
+
+    case 'returned_for_correction':
+      return 'bg-orange-50 text-orange-700 ring-orange-600/20';
+
+    case 'rejected':
+      return 'bg-rose-50 text-rose-700 ring-rose-600/20';
+
+    default:
+      return 'bg-gray-100 text-gray-600 ring-gray-500/20';
+  }
+}
+
+// ============================================================
+// COMPONENT
+// ============================================================
+
 export default function JobCardApprovalsClient({
   role,
   username,
   canVerify,
+  canSeniorApprove,
   canApprove,
 }: Props) {
   const [jobCards, setJobCards] = useState<JobCard[]>([]);
@@ -118,25 +279,41 @@ export default function JobCardApprovalsClient({
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+
   const [selectedCard, setSelectedCard] = useState<JobCard | null>(null);
+
   const [comments, setComments] = useState('');
   const [workStatus, setWorkStatus] = useState<WorkStatus | ''>('');
   const [workAssessmentComments, setWorkAssessmentComments] = useState('');
+
   const [processing, setProcessing] = useState(false);
 
-  const isHodOnly = canApprove && !canVerify;
+  // ==========================================================
+  // CURRENT USER STAGE
+  // ==========================================================
 
-  const isSupervisorReview = selectedCard?.status === 'submitted';
+  const isHodOnly = canApprove && !canVerify && !canSeniorApprove;
+
+  const isSeniorOnly =
+    canSeniorApprove && !canVerify && !canApprove;
 
   const pageTitle = isHodOnly
     ? 'HOD Final Approval'
-    : canVerify && canApprove
-      ? 'Job Card Approval Centre'
-      : 'Supervisor Review Inbox';
+    : isSeniorOnly
+      ? 'Senior Supervisor Approval'
+      : canVerify && canSeniorApprove && canApprove
+        ? 'Job Card Approval Centre'
+        : 'Supervisor Review Inbox';
 
   const pageDescription = isHodOnly
-    ? 'Review Job Cards verified by Welfare supervisors and give final approval.'
-    : 'Review daily work reports submitted by all active Welfare employees.';
+    ? 'Review Job Cards approved by the Senior Supervisor and give final departmental approval.'
+    : isSeniorOnly
+      ? 'Review Job Cards verified by location Supervisors before forwarding them for HOD approval.'
+      : 'Review daily work reports submitted by active Welfare employees.';
+
+  // ==========================================================
+  // LOAD JOB CARDS
+  // ==========================================================
 
   const loadJobCards = useCallback(async (showRefresh = false) => {
     if (showRefresh) {
@@ -156,7 +333,9 @@ export default function JobCardApprovalsClient({
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        throw new Error(data.message || 'Failed to load Job Cards.');
+        throw new Error(
+          data.message || 'Failed to load Job Cards.',
+        );
       }
 
       setJobCards(data.jobCards || []);
@@ -176,11 +355,17 @@ export default function JobCardApprovalsClient({
     loadJobCards();
   }, [loadJobCards]);
 
+  // ==========================================================
+  // REVIEW MODAL
+  // ==========================================================
+
   function openReview(card: JobCard) {
     setSelectedCard(card);
     setComments('');
-    setWorkStatus('');
-    setWorkAssessmentComments('');
+    setWorkStatus(card.supervisorWorkStatus || '');
+    setWorkAssessmentComments(
+      card.supervisorWorkAssessmentComments || '',
+    );
     setError('');
   }
 
@@ -193,27 +378,45 @@ export default function JobCardApprovalsClient({
     setWorkAssessmentComments('');
   }
 
-  async function handleReview(action: 'approve' | 'reject') {
+  // ==========================================================
+  // REVIEW ACTION
+  // ==========================================================
+
+  async function handleReview(action: ReviewAction) {
     if (!selectedCard) return;
 
-    if (action === 'reject' && !comments.trim()) {
-      setError('Please enter a reason before rejecting this Job Card.');
+    if (
+      (action === 'reject' || action === 'return') &&
+      !comments.trim()
+    ) {
+      setError(
+        action === 'return'
+          ? 'Please explain why this Job Card is being returned for correction.'
+          : 'Please enter a reason before rejecting this Job Card.',
+      );
       return;
     }
 
+    const isSupervisorStage =
+      selectedCard.status === 'submitted';
+
     if (
       action === 'approve' &&
-      selectedCard.status === 'submitted' &&
+      isSupervisorStage &&
       !workStatus
     ) {
-      setError('Please select the work completion status before approving this Job Card.');
+      setError(
+        'Please select the work completion status before approving this Job Card.',
+      );
       return;
     }
 
     const confirmation =
       action === 'approve'
-        ? 'Are you sure you want to approve this Job Card?'
-        : 'Are you sure you want to reject this Job Card?';
+        ? `Approve this Job Card at the ${getStageLabel(selectedCard.status)} stage?`
+        : action === 'return'
+          ? 'Return this Job Card to the original worker for correction?'
+          : 'Are you sure you want to reject this Job Card?';
 
     if (!window.confirm(confirmation)) return;
 
@@ -231,12 +434,11 @@ export default function JobCardApprovalsClient({
           action,
           comments: comments.trim(),
 
-          // These fields are used during supervisor verification.
-          workStatus: selectedCard.status === 'submitted'
+          workStatus: isSupervisorStage
             ? workStatus
             : undefined,
 
-          workAssessmentComments: selectedCard.status === 'submitted'
+          workAssessmentComments: isSupervisorStage
             ? workAssessmentComments.trim()
             : undefined,
         }),
@@ -245,7 +447,9 @@ export default function JobCardApprovalsClient({
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        throw new Error(data.message || 'Review action failed.');
+        throw new Error(
+          data.message || 'Review action failed.',
+        );
       }
 
       setSelectedCard(null);
@@ -255,7 +459,9 @@ export default function JobCardApprovalsClient({
 
       await loadJobCards(true);
 
-      window.alert(data.message || 'Review completed successfully.');
+      window.alert(
+        data.message || 'Review completed successfully.',
+      );
     } catch (err) {
       setError(
         err instanceof Error
@@ -266,6 +472,10 @@ export default function JobCardApprovalsClient({
       setProcessing(false);
     }
   }
+
+  // ==========================================================
+  // SEARCH
+  // ==========================================================
 
   const filteredCards = jobCards.filter((card) => {
     const searchText = search.trim().toLowerCase();
@@ -279,15 +489,23 @@ export default function JobCardApprovalsClient({
       card.designation || '',
       card.section || '',
       card.specificArea || '',
-    ].some((value) => value.toLowerCase().includes(searchText));
+    ].some((value) =>
+      value.toLowerCase().includes(searchText),
+    );
   });
+
+  // ==========================================================
+  // DATE FORMATTING
+  // ==========================================================
 
   function formatDate(value: string | null) {
     if (!value) return 'Not recorded';
 
     const date = new Date(value);
 
-    if (Number.isNaN(date.getTime())) return 'Not recorded';
+    if (Number.isNaN(date.getTime())) {
+      return 'Not recorded';
+    }
 
     return date.toLocaleDateString('en-KE', {
       day: '2-digit',
@@ -301,7 +519,9 @@ export default function JobCardApprovalsClient({
 
     const date = new Date(value);
 
-    if (Number.isNaN(date.getTime())) return 'Not recorded';
+    if (Number.isNaN(date.getTime())) {
+      return 'Not recorded';
+    }
 
     return date.toLocaleString('en-KE', {
       day: '2-digit',
@@ -312,9 +532,9 @@ export default function JobCardApprovalsClient({
     });
   }
 
-  const statusLabel = isHodOnly
-    ? 'Awaiting HOD approval'
-    : 'Awaiting supervisor review';
+  // ==========================================================
+  // PAGE
+  // ==========================================================
 
   return (
     <main className="min-h-screen bg-[#f4f7f5]">
@@ -350,13 +570,17 @@ export default function JobCardApprovalsClient({
               className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
             >
               <ArrowLeft size={16} />
-              <span className="hidden sm:inline">Dashboard</span>
+              <span className="hidden sm:inline">
+                Dashboard
+              </span>
             </Link>
           </div>
         </div>
       </header>
 
       <div className="mx-auto max-w-7xl px-5 py-8 lg:px-8">
+        {/* PAGE BANNER */}
+
         <section className="mb-8 rounded-3xl bg-gradient-to-br from-[#0f3021] via-[#123d2b] to-[#0b2618] p-7 text-white shadow-xl sm:p-9">
           <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
             <div>
@@ -380,7 +604,9 @@ export default function JobCardApprovalsClient({
               </div>
 
               <div>
-                <p className="text-2xl font-bold">{jobCards.length}</p>
+                <p className="text-2xl font-bold">
+                  {jobCards.length}
+                </p>
                 <p className="text-xs text-emerald-100/70">
                   Pending reviews
                 </p>
@@ -389,15 +615,60 @@ export default function JobCardApprovalsClient({
           </div>
         </section>
 
+        {/* APPROVAL STAGES */}
+
+        <section className="mb-8 grid gap-3 md:grid-cols-3">
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <div className="flex items-center gap-2">
+              <UserCheck size={18} className="text-emerald-700" />
+              <p className="text-sm font-bold text-gray-900">
+                1. Supervisor
+              </p>
+            </div>
+            <p className="mt-2 text-xs leading-5 text-gray-500">
+              Verifies the work performed and records the work assessment.
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <div className="flex items-center gap-2">
+              <ShieldCheck size={18} className="text-blue-700" />
+              <p className="text-sm font-bold text-gray-900">
+                2. Senior Supervisor
+              </p>
+            </div>
+            <p className="mt-2 text-xs leading-5 text-gray-500">
+              Reviews the Supervisor's verification and approves the report.
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 size={18} className="text-purple-700" />
+              <p className="text-sm font-bold text-gray-900">
+                3. Head of Department
+              </p>
+            </div>
+            <p className="mt-2 text-xs leading-5 text-gray-500">
+              Gives the final departmental approval.
+            </p>
+          </div>
+        </section>
+
+        {/* INBOX HEADER */}
+
         <section className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h3 className="text-xl font-bold text-gray-900">
               {isHodOnly
-                ? 'Supervisor-approved reports'
-                : 'Submitted work reports'}
+                ? 'Senior Supervisor-approved reports'
+                : isSeniorOnly
+                  ? 'Supervisor-verified reports'
+                  : 'Job Cards awaiting review'}
             </h3>
+
             <p className="mt-1 text-sm text-gray-500">
-              {statusLabel}
+              Your inbox displays Job Cards awaiting your approval stage.
             </p>
           </div>
 
@@ -415,6 +686,8 @@ export default function JobCardApprovalsClient({
           </button>
         </section>
 
+        {/* SEARCH */}
+
         <div className="mb-5 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
           <div className="relative">
             <Search
@@ -425,19 +698,28 @@ export default function JobCardApprovalsClient({
             <input
               type="text"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) =>
+                setSearch(event.target.value)
+              }
               placeholder="Search by employee, Job Card number, section or specific area..."
               className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-10 pr-4 text-sm text-gray-800 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-100"
             />
           </div>
         </div>
 
+        {/* ERROR */}
+
         {error && (
           <div className="mb-5 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-            <AlertTriangle size={18} className="mt-0.5 shrink-0" />
+            <AlertTriangle
+              size={18}
+              className="mt-0.5 shrink-0"
+            />
             <p>{error}</p>
           </div>
         )}
+
+        {/* JOB CARD LIST */}
 
         {loading ? (
           <div className="rounded-2xl border border-gray-200 bg-white p-12 text-center shadow-sm">
@@ -481,23 +763,33 @@ export default function JobCardApprovalsClient({
 
                     <p className="mt-1 text-xs text-gray-500">
                       {card.employeeNumber}
-                      {card.designation ? ` · ${card.designation}` : ''}
+                      {card.designation
+                        ? ` · ${card.designation}`
+                        : ''}
                     </p>
                   </div>
 
-                  <span className="shrink-0 rounded-full bg-amber-50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-amber-700 ring-1 ring-amber-600/20">
-                    {statusLabel}
+                  <span
+                    className={`shrink-0 rounded-full px-3 py-1.5 text-center text-[10px] font-bold uppercase tracking-wide ring-1 ${getStageBadgeStyle(card.status)}`}
+                  >
+                    {getStageLabel(card.status)}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 p-5">
                   <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <CalendarDays size={16} className="shrink-0 text-gray-400" />
+                    <CalendarDays
+                      size={16}
+                      className="shrink-0 text-gray-400"
+                    />
                     <span>{formatDate(card.jobDate)}</span>
                   </div>
 
                   <div className="flex items-start gap-2 text-sm text-gray-600">
-                    <MapPin size={16} className="mt-0.5 shrink-0 text-gray-400" />
+                    <MapPin
+                      size={16}
+                      className="mt-0.5 shrink-0 text-gray-400"
+                    />
                     <div className="min-w-0">
                       <p className="font-medium">
                         {card.section || 'Section not specified'}
@@ -524,7 +816,8 @@ export default function JobCardApprovalsClient({
                       Evening work · 1:00 PM–4:00 PM
                     </p>
                     <p className="mt-2 line-clamp-3 whitespace-pre-wrap text-sm leading-6 text-gray-700">
-                      {card.afterLunchWork || 'No evening work details recorded.'}
+                      {card.afterLunchWork ||
+                        'No evening work details recorded.'}
                     </p>
                   </div>
 
@@ -545,7 +838,9 @@ export default function JobCardApprovalsClient({
                       <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
                         Supervisor work assessment
                       </p>
-                      <span className={`mt-2 inline-flex rounded-full px-3 py-1 text-xs font-bold ring-1 ${getWorkStatusStyle(card.supervisorWorkStatus)}`}>
+                      <span
+                        className={`mt-2 inline-flex rounded-full px-3 py-1 text-xs font-bold ring-1 ${getWorkStatusStyle(card.supervisorWorkStatus)}`}
+                      >
                         {getWorkStatusLabel(card.supervisorWorkStatus)}
                       </span>
                     </div>
@@ -576,9 +871,15 @@ export default function JobCardApprovalsClient({
         </footer>
       </div>
 
+      {/* =====================================================
+          REVIEW MODAL
+      ====================================================== */}
+
       {selectedCard && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4">
           <div className="my-auto w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-2xl">
+            {/* MODAL HEADER */}
+
             <div className="flex items-start justify-between gap-4 border-b border-gray-200 p-5 sm:p-6">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">
@@ -592,6 +893,12 @@ export default function JobCardApprovalsClient({
                 <p className="mt-1 text-sm text-gray-500">
                   {selectedCard.employeeName} · {selectedCard.employeeNumber}
                 </p>
+
+                <span
+                  className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-bold ring-1 ${getStageBadgeStyle(selectedCard.status)}`}
+                >
+                  {getStageLabel(selectedCard.status)}
+                </span>
               </div>
 
               <button
@@ -604,7 +911,11 @@ export default function JobCardApprovalsClient({
               </button>
             </div>
 
+            {/* MODAL CONTENT */}
+
             <div className="max-h-[65vh] space-y-5 overflow-y-auto p-5 sm:p-6">
+              {/* EMPLOYEE AND LOCATION DETAILS */}
+
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-xl bg-gray-50 p-3">
                   <p className="text-[10px] font-bold uppercase text-gray-400">
@@ -643,23 +954,36 @@ export default function JobCardApprovalsClient({
                 </div>
               </div>
 
+              {/* APPROVAL PROGRESS */}
+
               <div className="rounded-xl border border-emerald-100 bg-emerald-50/60 p-4">
                 <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900">
-                  <UserCheck size={17} className="text-emerald-700" />
-                  Approval History
+                  <UserCheck
+                    size={17}
+                    className="text-emerald-700"
+                  />
+                  Approval Progress
                 </h3>
 
                 <div className="mt-3 space-y-3">
+                  {/* SUPERVISOR */}
+
                   <div className="rounded-lg border border-gray-200 bg-white p-3">
                     <p className="text-xs font-semibold text-gray-500">
-                      Senior Supervisor verification
+                      1. Supervisor verification
                     </p>
+
                     <p className="mt-1 text-sm font-bold text-gray-900">
-                      {selectedCard.supervisorApprovedByName || 'Pending supervisor verification'}
+                      {selectedCard.supervisorApprovedByName ||
+                        'Awaiting Supervisor verification'}
                     </p>
+
                     <p className="mt-1 text-xs text-gray-500">
-                      {formatDateTime(selectedCard.supervisorApprovedAt || null)}
+                      {formatDateTime(
+                        selectedCard.supervisorApprovedAt || null,
+                      )}
                     </p>
+
                     {selectedCard.supervisorComments && (
                       <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-gray-600">
                         {selectedCard.supervisorComments}
@@ -667,74 +991,254 @@ export default function JobCardApprovalsClient({
                     )}
                   </div>
 
+                  {/* SENIOR SUPERVISOR */}
+
                   <div className="rounded-lg border border-gray-200 bg-white p-3">
                     <p className="text-xs font-semibold text-gray-500">
-                      Supervisor work assessment
+                      2. Senior Supervisor approval
                     </p>
 
-                    <div className="mt-2">
-                      <span className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ring-1 ${getWorkStatusStyle(selectedCard.supervisorWorkStatus)}`}>
-                        {getWorkStatusLabel(selectedCard.supervisorWorkStatus)}
-                      </span>
-                    </div>
-
-                    <p className="mt-2 text-sm font-semibold text-gray-900">
-                      {selectedCard.supervisorAssessedByName || 'Assessor not recorded'}
+                    <p className="mt-1 text-sm font-bold text-gray-900">
+                      {selectedCard.seniorSupervisorApprovedByName ||
+                        'Awaiting Senior Supervisor approval'}
                     </p>
 
                     <p className="mt-1 text-xs text-gray-500">
-                      {formatDateTime(selectedCard.supervisorAssessedAt || null)}
+                      {formatDateTime(
+                        selectedCard.seniorSupervisorApprovedAt || null,
+                      )}
                     </p>
 
-                    <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-gray-600">
-                      {selectedCard.supervisorWorkAssessmentComments || 'No work assessment comments recorded.'}
-                    </p>
+                    {selectedCard.seniorSupervisorComments && (
+                      <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-gray-600">
+                        {selectedCard.seniorSupervisorComments}
+                      </p>
+                    )}
                   </div>
 
-                  {selectedCard.hodApprovedByName && (
-                    <div className="rounded-lg border border-gray-200 bg-white p-3">
-                      <p className="text-xs font-semibold text-gray-500">
-                        HOD final approval
-                      </p>
-                      <p className="mt-1 text-sm font-bold text-gray-900">
-                        {selectedCard.hodApprovedByName}
-                      </p>
-                      <p className="mt-1 text-xs text-gray-500">
-                        {formatDateTime(selectedCard.hodApprovedAt || null)}
-                      </p>
-                      {selectedCard.hodComments && (
-                        <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-gray-600">
-                          {selectedCard.hodComments}
-                        </p>
+                  {/* HOD */}
+
+                  <div className="rounded-lg border border-gray-200 bg-white p-3">
+                    <p className="text-xs font-semibold text-gray-500">
+                      3. HOD final approval
+                    </p>
+
+                    <p className="mt-1 text-sm font-bold text-gray-900">
+                      {selectedCard.hodApprovedByName ||
+                        'Awaiting HOD final approval'}
+                    </p>
+
+                    <p className="mt-1 text-xs text-gray-500">
+                      {formatDateTime(
+                        selectedCard.hodApprovedAt || null,
                       )}
+                    </p>
+
+                    {selectedCard.hodComments && (
+                      <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-gray-600">
+                        {selectedCard.hodComments}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {selectedCard.resubmissionCount ? (
+                  <p className="mt-3 text-xs text-gray-600">
+                    Resubmission count: {selectedCard.resubmissionCount}
+                  </p>
+                ) : null}
+
+                {selectedCard.returnReason && (
+                  <div className="mt-3 rounded-lg border border-orange-200 bg-orange-50 p-3">
+                    <p className="text-xs font-bold text-orange-800">
+                      Previous correction reason
+                    </p>
+                    <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-orange-900">
+                      {selectedCard.returnReason}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* COMPLETE APPROVAL HISTORY */}
+
+              <div className="rounded-xl border border-gray-200 bg-white p-4">
+                <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900">
+                  <Clock size={17} className="text-emerald-700" />
+                  Complete Job Card History
+                </h3>
+
+                <p className="mt-1 text-xs leading-5 text-gray-500">
+                  This timeline records all submissions, approvals,
+                  correction returns, resubmissions and rejections.
+                </p>
+
+                <div className="mt-4">
+                  {selectedCard.history?.length ? (
+                    <div className="space-y-4">
+                      {selectedCard.history.map((item, index) => (
+                        <div
+                          key={item.id}
+                          className="relative flex gap-3"
+                        >
+                          <div className="flex flex-col items-center">
+                            <div
+                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${getHistoryActionStyle(item.action)}`}
+                            >
+                              {item.action === 'returned_for_correction' ? (
+                                <RotateCcw size={16} />
+                              ) : item.action === 'rejected' ? (
+                                <XCircle size={16} />
+                              ) : (
+                                <CheckCircle2 size={16} />
+                              )}
+                            </div>
+
+                            {index <
+                              (selectedCard.history?.length ?? 0) - 1 && (
+                              <div className="mt-1 min-h-8 w-px flex-1 bg-gray-200" />
+                            )}
+                          </div>
+
+                          <div className="min-w-0 flex-1 rounded-lg border border-gray-100 bg-gray-50 p-3">
+                            <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-start">
+                              <p className="text-sm font-bold text-gray-900">
+                                {getHistoryActionLabel(item.action)}
+                              </p>
+
+                              <span className="text-[10px] font-medium text-gray-400">
+                                {formatDateTime(item.createdAt)}
+                              </span>
+                            </div>
+
+                            <p className="mt-1 text-xs text-gray-600">
+                              By:{' '}
+                              <span className="font-semibold text-gray-800">
+                                {item.actorName ||
+                                  `Account ${item.actorUserId}`}
+                              </span>
+                            </p>
+
+                            <p className="mt-1 text-[10px] font-medium uppercase tracking-wide text-gray-400">
+                              Stage:{' '}
+                              {item.approvalStage.replaceAll('_', ' ')}
+                            </p>
+
+                            {item.comments && (
+                              <div className="mt-2 rounded-md border border-gray-200 bg-white p-2">
+                                <p className="text-xs font-semibold text-gray-500">
+                                  Comments
+                                </p>
+                                <p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-gray-700">
+                                  {item.comments}
+                                </p>
+                              </div>
+                            )}
+
+                            {(item.previousStatus || item.newStatus) && (
+                              <p className="mt-2 text-[10px] text-gray-400">
+                                {item.previousStatus
+                                  ? item.previousStatus.replaceAll('_', ' ')
+                                  : 'New'}{' '}
+                                {' → '}
+                                {item.newStatus
+                                  ? item.newStatus.replaceAll('_', ' ')
+                                  : 'Not recorded'}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="rounded-lg bg-gray-50 p-4 text-center">
+                      <p className="text-sm text-gray-500">
+                        No approval history has been recorded for this Job Card yet.
+                      </p>
                     </div>
                   )}
                 </div>
               </div>
 
+              {/* SUPERVISOR WORK ASSESSMENT */}
+
+              {selectedCard.supervisorWorkStatus && (
+                <div className="rounded-xl border border-gray-200 bg-white p-4">
+                  <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900">
+                    <ClipboardCheck
+                      size={17}
+                      className="text-emerald-700"
+                    />
+                    Supervisor Work Assessment
+                  </h3>
+
+                  <span
+                    className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-bold ring-1 ${getWorkStatusStyle(selectedCard.supervisorWorkStatus)}`}
+                  >
+                    {getWorkStatusLabel(
+                      selectedCard.supervisorWorkStatus,
+                    )}
+                  </span>
+
+                  <p className="mt-2 text-sm font-semibold text-gray-900">
+                    {selectedCard.supervisorAssessedByName ||
+                      'Assessor not recorded'}
+                  </p>
+
+                  <p className="mt-1 text-xs text-gray-500">
+                    {formatDateTime(
+                      selectedCard.supervisorAssessedAt || null,
+                    )}
+                  </p>
+
+                  <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-gray-600">
+                    {selectedCard.supervisorWorkAssessmentComments ||
+                      'No work assessment comments recorded.'}
+                  </p>
+                </div>
+              )}
+
+              {/* MORNING WORK */}
+
               <div>
                 <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900">
-                  <Clock size={17} className="text-emerald-700" />
+                  <Clock
+                    size={17}
+                    className="text-emerald-700"
+                  />
                   Morning Work Details (7:00 AM–12:00 PM)
                 </h3>
+
                 <div className="mt-2 whitespace-pre-wrap rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm leading-7 text-gray-700">
                   {selectedCard.jobDescription}
                 </div>
               </div>
 
-              <div>
-                <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900">
-                  <Clock size={17} className="text-emerald-700" />
-                  Evening Work Details (1:00 PM–4:00 PM)
-                </h3>
-                <div className="mt-2 whitespace-pre-wrap rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm leading-7 text-gray-700">
-                  {selectedCard.afterLunchWork || 'No evening work details recorded.'}
-                </div>
-              </div>
+              {/* EVENING WORK */}
 
               <div>
                 <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900">
-                  <Wrench size={17} className="text-emerald-700" />
+                  <Clock
+                    size={17}
+                    className="text-emerald-700"
+                  />
+                  Evening Work Details (1:00 PM–4:00 PM)
+                </h3>
+
+                <div className="mt-2 whitespace-pre-wrap rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm leading-7 text-gray-700">
+                  {selectedCard.afterLunchWork ||
+                    'No evening work details recorded.'}
+                </div>
+              </div>
+
+              {/* EQUIPMENT */}
+
+              <div>
+                <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900">
+                  <Wrench
+                    size={17}
+                    className="text-emerald-700"
+                  />
                   Tools and Equipment Used
                 </h3>
 
@@ -784,45 +1288,66 @@ export default function JobCardApprovalsClient({
                 </div>
               </div>
 
+              {/* DEFECTS */}
+
               <div>
                 <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900">
-                  <AlertTriangle size={17} className="text-amber-600" />
+                  <AlertTriangle
+                    size={17}
+                    className="text-amber-600"
+                  />
                   Defects / Problems Encountered
                 </h3>
+
                 <div className="mt-2 whitespace-pre-wrap rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm leading-7 text-gray-700">
-                  {selectedCard.defectsEncountered || 'No defects or problems reported.'}
+                  {selectedCard.defectsEncountered ||
+                    'No defects or problems reported.'}
                 </div>
               </div>
 
-              {isSupervisorReview && (
+              {/* SUPERVISOR ASSESSMENT INPUT */}
+
+              {selectedCard.status === 'submitted' && (
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
                   <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900">
-                    <ClipboardCheck size={18} className="text-emerald-700" />
+                    <ClipboardCheck
+                      size={18}
+                      className="text-emerald-700"
+                    />
                     Supervisor Work Assessment
                   </h3>
 
                   <p className="mt-1 text-xs leading-5 text-gray-600">
-                    Assess the actual work performed and select its current condition before forwarding the report to the HOD.
+                    Assess the actual work performed and select its current condition before forwarding the report to the Senior Supervisor.
                   </p>
 
                   <label
                     htmlFor="work-status"
                     className="mt-4 block text-sm font-semibold text-gray-800"
                   >
-                    Work completion status <span className="text-rose-600">*</span>
+                    Work completion status{' '}
+                    <span className="text-rose-600">*</span>
                   </label>
 
                   <select
                     id="work-status"
                     value={workStatus}
                     onChange={(event) =>
-                      setWorkStatus(event.target.value as WorkStatus | '')
+                      setWorkStatus(
+                        event.target.value as WorkStatus | '',
+                      )
                     }
                     className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm text-gray-800 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
                   >
-                    <option value="">Select work status</option>
+                    <option value="">
+                      Select work status
+                    </option>
+
                     {WORK_STATUS_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
+                      <option
+                        key={option.value}
+                        value={option.value}
+                      >
                         {option.label}
                       </option>
                     ))}
@@ -842,38 +1367,48 @@ export default function JobCardApprovalsClient({
                       setWorkAssessmentComments(event.target.value)
                     }
                     rows={4}
-                    placeholder="Explain the work condition, outstanding work, issues or action required by the HOD..."
+                    placeholder="Explain the work condition, outstanding work, issues or action required..."
                     className="mt-2 w-full rounded-xl border border-gray-200 bg-white p-3 text-sm text-gray-800 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
                   />
 
                   <p className="mt-1 text-xs text-gray-500">
-                    These assessment comments will be visible to the HOD.
+                    These assessment comments will be visible to the Senior Supervisor and HOD.
                   </p>
                 </div>
               )}
+
+              {/* REVIEW COMMENTS */}
 
               <div>
                 <label
                   htmlFor="review-comments"
                   className="flex items-center gap-2 text-sm font-bold text-gray-900"
                 >
-                  <MessageSquare size={17} className="text-emerald-700" />
-                  Review Comments
+                  <MessageSquare
+                    size={17}
+                    className="text-emerald-700"
+                  />
+                  Review Comments / Correction Reason
                 </label>
 
                 <textarea
                   id="review-comments"
                   value={comments}
-                  onChange={(event) => setComments(event.target.value)}
+                  onChange={(event) =>
+                    setComments(event.target.value)
+                  }
                   rows={4}
-                  placeholder="Enter general review comments or a reason for rejection..."
+                  placeholder="Enter review comments. A reason is required when returning or rejecting a Job Card..."
                   className="mt-2 w-full rounded-xl border border-gray-200 bg-white p-3 text-sm text-gray-800 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
                 />
+
                 <p className="mt-1 text-xs text-gray-400">
-                  General comments are optional for approval but required for rejection.
+                  Optional for approval. Required for Return for Correction or Rejection.
                 </p>
               </div>
             </div>
+
+            {/* MODAL ACTIONS */}
 
             <div className="flex flex-col-reverse justify-between gap-3 border-t border-gray-200 bg-gray-50 p-5 sm:flex-row sm:items-center sm:p-6">
               <button
@@ -889,8 +1424,18 @@ export default function JobCardApprovalsClient({
                 <button
                   type="button"
                   disabled={processing}
+                  onClick={() => handleReview('return')}
+                  className="flex items-center justify-center gap-2 rounded-lg border border-orange-200 bg-white px-4 py-2.5 text-sm font-semibold text-orange-700 transition hover:bg-orange-50 disabled:opacity-50"
+                >
+                  <RotateCcw size={17} />
+                  Return for Correction
+                </button>
+
+                <button
+                  type="button"
+                  disabled={processing}
                   onClick={() => handleReview('reject')}
-                  className="flex items-center justify-center gap-2 rounded-lg border border-rose-200 bg-white px-5 py-2.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+                  className="flex items-center justify-center gap-2 rounded-lg border border-rose-200 bg-white px-4 py-2.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
                 >
                   <XCircle size={17} />
                   Reject
@@ -903,7 +1448,9 @@ export default function JobCardApprovalsClient({
                   className="flex items-center justify-center gap-2 rounded-lg bg-[#123d2b] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1c5a40] disabled:opacity-50"
                 >
                   <CheckCircle2 size={17} />
-                  {processing ? 'Processing...' : 'Approve'}
+                  {processing
+                    ? 'Processing...'
+                    : 'Approve'}
                 </button>
               </div>
             </div>
