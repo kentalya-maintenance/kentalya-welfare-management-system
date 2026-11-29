@@ -140,14 +140,14 @@ async function DashboardContent() {
     .trim()
     .replace(/[\s-]+/g, '_');
 
-  // Identify worker accounts.
+  const isDirector = normalizedRole === 'director';
+
   const isWorker = [
     'welfare_staff',
     'welfare_worker',
     'worker',
   ].includes(normalizedRole);
 
-  // Identify accounts allowed to access Out of Office / Delegate Approval.
   const canManageDelegation = [
     'supervisor',
     'senior_supervisor',
@@ -164,15 +164,23 @@ async function DashboardContent() {
 
   const canViewJobCardApprovals =
     hasPermission(session.role, PERMISSIONS.VERIFY_JOB_CARDS) ||
+    hasPermission(session.role, PERMISSIONS.SENIOR_APPROVE_JOB_CARDS) ||
     hasPermission(session.role, PERMISSIONS.APPROVE_JOB_CARDS);
 
   const canViewReports =
     hasPermission(session.role, PERMISSIONS.VIEW_REPORTS) ||
     hasPermission(session.role, PERMISSIONS.VIEW_DEPARTMENT_REPORTS);
 
-  // Filter modules according to the logged-in user's role and permissions.
   const visibleModules = modules.filter((module) => {
-    // Workers can ONLY see Job Cards and Safety & Defects.
+    // Directors can access only these three dashboard modules.
+    if (isDirector) {
+      return [
+        'Work Scheduling',
+        'Out of Office / Delegate Approval',
+        'Reports',
+      ].includes(module.title);
+    }
+
     if (isWorker) {
       return (
         module.title === 'Job Cards' ||
@@ -180,22 +188,18 @@ async function DashboardContent() {
       );
     }
 
-    // Only workers can see the worker Job Cards module.
     if (module.title === 'Job Cards') {
       return false;
     }
 
-    // Approval module requires verification or approval permission.
     if (module.title === 'Job Card Approvals') {
       return canViewJobCardApprovals;
     }
 
-    // Out of Office is available to Supervisors, Senior Supervisors, HODs and Directors.
     if (module.title === 'Out of Office / Delegate Approval') {
       return canManageDelegation;
     }
 
-    // Reports require the appropriate permission.
     if (module.title === 'Reports') {
       return canViewReports;
     }

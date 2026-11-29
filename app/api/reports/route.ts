@@ -1,10 +1,13 @@
 
 import { NextRequest, NextResponse } from 'next/server';
+import { inArray } from 'drizzle-orm';
+
 import { db } from '@/db';
 import {
   appUsers,
   employees,
   welfareJobCards,
+  jobCardApprovalHistory,
   workSchedules,
   workScheduleAssignments,
   safetyReports,
@@ -150,15 +153,12 @@ export async function GET(request: NextRequest) {
 
     const totalJobCards = filteredJobCards.length;
 
-    // A submitted report remains submitted for reporting purposes
-    // even after supervisor approval, HOD approval or rejection.
     const submittedJobCardRecords = filteredJobCards.filter(
       (card) =>
         card.status !== 'draft' &&
         card.status !== 'assigned',
     );
 
-    // IMPORTANT: Return a number to the frontend, not an array.
     const submittedJobCards = submittedJobCardRecords.length;
 
     const supervisorPendingJobCards = filteredJobCards.filter(
@@ -295,7 +295,41 @@ export async function GET(request: NextRequest) {
       })
       .sort((a, b) => b.totalJobCards - a.totalJobCards);
 
-    // Complete worker-to-approval history.
+    // --------------------------------------------------------
+    // COMPLETE JOB CARD APPROVAL HISTORY
+    // --------------------------------------------------------
+
+    const filteredJobCardIds = filteredJobCards.map(
+      (card) => card.id,
+    );
+
+    const approvalHistoryRecords =
+      filteredJobCardIds.length > 0
+        ? await db
+            .select()
+            .from(jobCardApprovalHistory)
+            .where(
+              inArray(
+                jobCardApprovalHistory.jobCardId,
+                filteredJobCardIds,
+              ),
+            )
+        : [];
+
+    const approvalHistoryByCard = new Map<
+      number,
+      typeof approvalHistoryRecords
+    >();
+
+    for (const history of approvalHistoryRecords) {
+      const existing =
+        approvalHistoryByCard.get(history.jobCardId) || [];
+
+      existing.push(history);
+
+      approvalHistoryByCard.set(history.jobCardId, existing);
+    }
+
     const jobCardFlow = filteredJobCards
       .map((card) => {
         const supervisorUserId =
@@ -312,6 +346,40 @@ export async function GET(request: NextRequest) {
           usersById,
           employeesById,
         );
+
+        const history = (
+          approvalHistoryByCard.get(card.id) || []
+        )
+          .sort((a, b) => {
+            const dateDifference =
+              new Date(a.createdAt).getTime() -
+              new Date(b.createdAt).getTime();
+
+            return dateDifference || a.id - b.id;
+          })
+          .map((item) => {
+            const actorName = getApproverName(
+              item.actorUserId,
+              usersById,
+              employeesById,
+            );
+
+            return {
+              id: item.id,
+              action: item.action,
+              approvalStage: item.approvalStage,
+              actorUserId: item.actorUserId,
+              actorName:
+                actorName ||
+                (item.approvalStage === 'worker'
+                  ? card.employeeName
+                  : 'User no longer available'),
+              comments: item.comments,
+              previousStatus: item.previousStatus,
+              newStatus: item.newStatus,
+              createdAt: item.createdAt,
+            };
+          });
 
         return {
           id: card.id,
@@ -350,6 +418,8 @@ export async function GET(request: NextRequest) {
 
           rejectionReason: card.rejectionReason,
           rejectedAt: card.rejectedAt,
+
+          approvalHistory: history,
         };
       })
       .sort((a, b) => {

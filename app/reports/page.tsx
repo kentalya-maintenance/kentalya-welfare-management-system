@@ -19,6 +19,10 @@ import {
   UserCheck,
   FileCheck,
   MapPin,
+  Eye,
+  X,
+  History,
+  ArrowRight,
 } from 'lucide-react';
 
 type CountItem = {
@@ -44,6 +48,18 @@ type EmployeePerformance = {
   totalJobCards: number;
   completedJobCards: number;
   completionRate: number;
+};
+
+type ApprovalHistoryItem = {
+  id: number;
+  action: string;
+  approvalStage: string;
+  actorUserId: number | null;
+  actorName: string | null;
+  comments: string | null;
+  previousStatus: string | null;
+  newStatus: string | null;
+  createdAt: string | Date;
 };
 
 type JobCardFlow = {
@@ -72,6 +88,7 @@ type JobCardFlow = {
   status: string;
   rejectionReason: string | null;
   rejectedAt: string | Date | null;
+  approvalHistory: ApprovalHistoryItem[];
 };
 
 type ReportData = {
@@ -251,6 +268,7 @@ function StatusBadge({ value }: { value: string | null | undefined }) {
   } else if (
     normalized === 'submitted' ||
     normalized === 'supervisor_approved' ||
+    normalized === 'senior_supervisor_approved' ||
     normalized === 'in_progress'
   ) {
     color = 'bg-blue-100 text-blue-800';
@@ -261,6 +279,7 @@ function StatusBadge({ value }: { value: string | null | undefined }) {
     color = 'bg-orange-100 text-orange-800';
   } else if (
     normalized === 'rejected' ||
+    normalized === 'returned_for_correction' ||
     normalized === 'not_completed' ||
     normalized === 'cancelled'
   ) {
@@ -446,6 +465,146 @@ function KpiCard({
   );
 }
 
+function ApprovalTimeline({
+  card,
+}: {
+  card: JobCardFlow;
+}) {
+  const history = card.approvalHistory || [];
+
+  const actionColors: Record<string, string> = {
+    submitted: 'bg-blue-100 text-blue-700',
+    resubmitted: 'bg-blue-100 text-blue-700',
+    supervisor_approved: 'bg-emerald-100 text-emerald-700',
+    senior_supervisor_approved: 'bg-emerald-100 text-emerald-700',
+    hod_approved: 'bg-green-100 text-green-800',
+    returned_for_correction: 'bg-orange-100 text-orange-800',
+    rejected: 'bg-rose-100 text-rose-800',
+  };
+
+  return (
+    <div className="space-y-5">
+      {history.length > 0 ? (
+        <div className="relative">
+          <div className="absolute bottom-4 left-[15px] top-4 w-px bg-gray-200" />
+
+          <div className="space-y-5">
+            {history.map((item) => (
+              <div key={item.id} className="relative flex gap-4">
+                <div className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-4 border-white bg-emerald-100 text-emerald-700 shadow-sm">
+                  <CheckCircle2 size={15} />
+                </div>
+
+                <div className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-white p-4">
+                  <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
+                    <div>
+                      <p className="font-bold text-gray-900">
+                        {formatLabel(item.action)}
+                      </p>
+                      <p className="mt-1 text-xs text-gray-500">
+                        {formatLabel(item.approvalStage)} stage
+                      </p>
+                    </div>
+
+                    <span className={`inline-flex w-fit rounded-full px-2.5 py-1 text-[10px] font-bold ${actionColors[item.action] || 'bg-gray-100 text-gray-700'}`}>
+                      {formatLabel(item.action)}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+                    <div>
+                      <span className="text-gray-400">Action by</span>
+                      <p className="mt-1 font-semibold text-gray-800">
+                        {item.actorName || 'User no longer available'}
+                      </p>
+                    </div>
+
+                    <div>
+                      <span className="text-gray-400">Date and time</span>
+                      <p className="mt-1 font-semibold text-gray-800">
+                        {formatDateTime(item.createdAt)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {(item.previousStatus || item.newStatus) && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px]">
+                      {item.previousStatus && (
+                        <StatusBadge value={item.previousStatus} />
+                      )}
+                      {item.previousStatus && item.newStatus && (
+                        <ArrowRight size={13} className="text-gray-400" />
+                      )}
+                      {item.newStatus && (
+                        <StatusBadge value={item.newStatus} />
+                      )}
+                    </div>
+                  )}
+
+                  {item.comments && (
+                    <div className="mt-3 rounded-lg bg-gray-50 p-3">
+                      <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                        Comments / Remarks
+                      </p>
+                      <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-gray-700">
+                        {item.comments}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="rounded-xl border border-dashed border-orange-200 bg-orange-50 p-4">
+          <p className="text-sm font-semibold text-orange-800">
+            No detailed approval history recorded
+          </p>
+          <p className="mt-1 text-xs text-orange-700">
+            This Job Card may have been created before approval history tracking was introduced. The available approval details are shown below.
+          </p>
+        </div>
+      )}
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4">
+          <p className="text-xs font-bold text-blue-800">
+            Supervisor work assessment
+          </p>
+          <div className="mt-2">
+            <StatusBadge value={card.supervisorWorkStatus} />
+          </div>
+          {card.supervisorAssessedAt && (
+            <p className="mt-2 text-[11px] text-gray-600">
+              Assessed: {formatDateTime(card.supervisorAssessedAt)}
+            </p>
+          )}
+          {card.supervisorWorkAssessmentComments && (
+            <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-gray-700">
+              {card.supervisorWorkAssessmentComments}
+            </p>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+          <p className="text-xs font-bold text-gray-700">
+            Current Job Card status
+          </p>
+          <div className="mt-2">
+            <StatusBadge value={card.status} />
+          </div>
+          {card.rejectionReason && (
+            <p className="mt-2 whitespace-pre-wrap text-xs text-rose-700">
+              {card.rejectionReason}
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function ReportsPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -454,6 +613,7 @@ export default function ReportsPage() {
   const [data, setData] = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [selectedJobCard, setSelectedJobCard] = useState<JobCardFlow | null>(null);
 
   const applyPreset = useCallback((selectedPreset: DatePreset) => {
     setPreset(selectedPreset);
@@ -529,6 +689,22 @@ export default function ReportsPage() {
       void loadReports();
     }
   }, [from, to, loadReports]);
+
+  useEffect(() => {
+    if (!selectedJobCard) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setSelectedJobCard(null);
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [selectedJobCard]);
 
   const kpis = data?.kpis;
   const completionRate = kpis?.jobCompletionRate ?? 0;
@@ -863,7 +1039,7 @@ export default function ReportsPage() {
 
             <Panel
               title="Job Card Approval Flow"
-              description="Worker submission, working location, work performed, supervisor assessment and final HOD approval"
+              description="Select a Job Card to view its complete approval history and workflow."
               icon={FileCheck}
             >
               {jobCardFlow.length === 0 ? (
@@ -871,160 +1047,72 @@ export default function ReportsPage() {
                   No Job Cards found for the selected reporting period.
                 </div>
               ) : (
-                <div className="space-y-5">
-                  {jobCardFlow.map((card) => (
-                    <article key={card.id} className="overflow-hidden rounded-xl border border-gray-200">
-                      <div className="flex flex-col justify-between gap-3 border-b border-gray-100 bg-gray-50 p-4 sm:flex-row sm:items-center">
-                        <div>
-                          <p className="font-bold text-gray-900">{card.jobCardNumber}</p>
-                          <p className="mt-1 text-xs text-gray-500">
-                            Job date: {formatDateTime(card.jobDate)}
-                          </p>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <StatusBadge value={card.status} />
-                          <StatusBadge value={card.supervisorWorkStatus} />
-                        </div>
-                      </div>
-
-                      <div className="grid gap-5 p-4 lg:grid-cols-2">
-                        <div className="space-y-3">
-                          <div>
-                            <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">
-                              1. Worker / Submitted by
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[720px] text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-gray-200 text-gray-500">
+                        <th className="px-3 py-3 font-semibold">Job Card</th>
+                        <th className="px-3 py-3 font-semibold">Worker</th>
+                        <th className="px-3 py-3 font-semibold">Job Date</th>
+                        <th className="px-3 py-3 font-semibold">Location</th>
+                        <th className="px-3 py-3 font-semibold">Current Status</th>
+                        <th className="px-3 py-3 text-right font-semibold">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {jobCardFlow.map((card) => (
+                        <tr
+                          key={card.id}
+                          className="border-b border-gray-100 last:border-0 hover:bg-gray-50"
+                        >
+                          <td className="px-3 py-3">
+                            <p className="font-bold text-gray-900">
+                              {card.jobCardNumber}
                             </p>
-                            <p className="mt-1 font-semibold text-gray-900">{card.workerName}</p>
-                            <p className="text-xs text-gray-500">
-                              Employee No: {card.employeeNumber}
-                              {card.designation ? ` · ${card.designation}` : ''}
+                          </td>
+                          <td className="px-3 py-3">
+                            <p className="font-semibold text-gray-800">
+                              {card.workerName}
                             </p>
-                            <p className="mt-1 text-xs text-gray-500">
-                              Submitted: {formatDateTime(card.submittedAt)}
+                            <p className="mt-1 text-[10px] text-gray-400">
+                              {card.employeeNumber}
                             </p>
-                          </div>
-
-                          <div className="border-t border-gray-100 pt-3">
-                            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
-                              <MapPin size={13} />
-                              2. Working location
+                          </td>
+                          <td className="px-3 py-3 whitespace-nowrap text-gray-600">
+                            {formatDateTime(card.jobDate)}
+                          </td>
+                          <td className="px-3 py-3">
+                            <p className="font-medium text-gray-700">
+                              {card.section || 'Not recorded'}
                             </p>
-                            <p className="mt-1 text-sm font-semibold text-gray-900">
-                              {card.section || 'Section not recorded'}
+                            <p className="mt-1 text-[10px] text-gray-400">
+                              {card.specificArea || 'Area not recorded'}
                             </p>
-                            <p className="text-xs text-gray-500">
-                              Specific area: {card.specificArea || 'Not recorded'}
-                            </p>
-                          </div>
-
-                          <div className="border-t border-gray-100 pt-3">
-                            <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">
-                              3. Work performed
-                            </p>
-                            <p className="mt-2 text-xs font-semibold text-gray-700">
-                              Morning work (7:00 AM – 12:00 PM)
-                            </p>
-                            <p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-gray-700">
-                              {card.morningWork || 'Not recorded'}
-                            </p>
-                            <p className="mt-3 text-xs font-semibold text-gray-700">
-                              Afternoon work (1:00 PM – 4:00 PM)
-                            </p>
-                            <p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-gray-700">
-                              {card.afternoonWork || 'Not recorded'}
-                            </p>
-
-                            {card.defectsEncountered && (
-                              <div className="mt-3 rounded-lg bg-orange-50 p-3">
-                                <p className="text-xs font-semibold text-orange-800">
-                                  Defects / problems encountered
-                                </p>
-                                <p className="mt-1 whitespace-pre-wrap text-xs text-orange-900">
-                                  {card.defectsEncountered}
-                                </p>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="space-y-4">
-                          <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4">
-                            <p className="text-[10px] font-bold uppercase tracking-wide text-blue-800">
-                              4. Supervisor review and approval
-                            </p>
-                            <p className="mt-2 text-sm font-semibold text-gray-900">
-                              {card.supervisorName || 'Awaiting supervisor approval'}
-                            </p>
-                            <p className="mt-1 text-xs text-gray-600">
-                              Approval date and time:
-                            </p>
-                            <p className="text-xs font-semibold text-gray-800">
-                              {formatDateTime(card.supervisorApprovedAt)}
-                            </p>
-
-                            {card.supervisorComments && (
-                              <p className="mt-2 whitespace-pre-wrap text-xs text-gray-600">
-                                Comments: {card.supervisorComments}
-                              </p>
-                            )}
-
-                            <div className="mt-3 border-t border-blue-100 pt-3">
-                              <p className="text-xs font-semibold text-gray-700">
-                                Supervisor's work assessment
-                              </p>
-                              <div className="mt-2">
-                                <StatusBadge value={card.supervisorWorkStatus} />
-                              </div>
-                              {card.supervisorAssessedAt && (
-                                <p className="mt-2 text-xs text-gray-600">
-                                  Assessed: {formatDateTime(card.supervisorAssessedAt)}
-                                </p>
-                              )}
-                              {card.supervisorWorkAssessmentComments && (
-                                <p className="mt-2 whitespace-pre-wrap text-xs text-gray-600">
-                                  {card.supervisorWorkAssessmentComments}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-4">
-                            <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-800">
-                              5. Head of Department final approval
-                            </p>
-                            <p className="mt-2 text-sm font-semibold text-gray-900">
-                              {card.hodName || 'Awaiting HOD approval'}
-                            </p>
-                            <p className="mt-1 text-xs text-gray-600">
-                              Approval date and time:
-                            </p>
-                            <p className="text-xs font-semibold text-gray-800">
-                              {formatDateTime(card.hodApprovedAt)}
-                            </p>
-                            {card.hodComments && (
-                              <p className="mt-2 whitespace-pre-wrap text-xs text-gray-600">
-                                Comments: {card.hodComments}
-                              </p>
-                            )}
-                          </div>
-
-                          {card.status === 'rejected' && (
-                            <div className="rounded-xl border border-rose-200 bg-rose-50 p-4">
-                              <p className="text-xs font-bold text-rose-800">
-                                Rejected / Returned
-                              </p>
-                              <p className="mt-1 text-xs text-rose-700">
-                                {card.rejectionReason || 'No reason recorded'}
-                              </p>
-                              <p className="mt-2 text-xs text-rose-600">
-                                {formatDateTime(card.rejectedAt)}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </article>
-                  ))}
+                          </td>
+                          <td className="px-3 py-3">
+                            <StatusBadge value={card.status} />
+                          </td>
+                          <td className="px-3 py-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedJobCard(card)}
+                              className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-emerald-700 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-emerald-800"
+                            >
+                              <Eye size={14} />
+                              View Approval Flow
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
+              )}
+
+              {jobCardFlow.length > 0 && (
+                <p className="mt-4 text-[11px] text-gray-400">
+                  Showing {jobCardFlow.length.toLocaleString()} Job Cards for the selected reporting period.
+                </p>
               )}
             </Panel>
 
@@ -1102,6 +1190,208 @@ export default function ReportsPage() {
           </>
         )}
       </div>
+
+      {selectedJobCard && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-3 backdrop-blur-sm sm:p-6"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setSelectedJobCard(null);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="approval-flow-title"
+            className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-gray-200 bg-[#123d2b] px-5 py-4 text-white sm:px-6">
+              <div>
+                <div className="flex items-center gap-2 text-emerald-200">
+                  <History size={17} />
+                  <span className="text-[10px] font-bold uppercase tracking-widest">
+                    Complete approval record
+                  </span>
+                </div>
+                <h2 id="approval-flow-title" className="mt-2 text-xl font-bold">
+                  {selectedJobCard.jobCardNumber}
+                </h2>
+                <p className="mt-1 text-xs text-emerald-100/80">
+                  {selectedJobCard.workerName} · {selectedJobCard.employeeNumber}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedJobCard(null)}
+                aria-label="Close approval history"
+                className="rounded-lg p-2 text-white transition hover:bg-white/15"
+              >
+                <X size={21} />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-6 overflow-y-auto p-5 sm:p-6">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
+                    Job date
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-gray-800">
+                    {formatDateTime(selectedJobCard.jobDate)}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
+                    Work location
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-gray-800">
+                    {selectedJobCard.section || 'Not recorded'}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    {selectedJobCard.specificArea || 'Area not recorded'}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
+                    Current status
+                  </p>
+                  <div className="mt-2">
+                    <StatusBadge value={selectedJobCard.status} />
+                  </div>
+                </div>
+              </div>
+
+              <section>
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-gray-900">
+                  <ClipboardList size={17} className="text-emerald-700" />
+                  Work submitted by employee
+                </h3>
+
+                <div className="grid gap-4 rounded-xl border border-gray-200 p-4 sm:grid-cols-2">
+                  <div>
+                    <p className="text-xs font-semibold text-gray-500">
+                      Employee
+                    </p>
+                    <p className="mt-1 text-sm font-semibold text-gray-900">
+                      {selectedJobCard.workerName}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {selectedJobCard.designation || 'Designation not recorded'}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-semibold text-gray-500">
+                      Submission date
+                    </p>
+                    <p className="mt-1 text-sm font-semibold text-gray-900">
+                      {formatDateTime(selectedJobCard.submittedAt)}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-semibold text-gray-500">
+                      Morning work (7:00 AM – 12:00 PM)
+                    </p>
+                    <p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-gray-700">
+                      {selectedJobCard.morningWork || 'Not recorded'}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-semibold text-gray-500">
+                      Afternoon work (1:00 PM – 4:00 PM)
+                    </p>
+                    <p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-gray-700">
+                      {selectedJobCard.afternoonWork || 'Not recorded'}
+                    </p>
+                  </div>
+
+                  {selectedJobCard.defectsEncountered && (
+                    <div className="rounded-lg bg-orange-50 p-3 sm:col-span-2">
+                      <p className="text-xs font-semibold text-orange-800">
+                        Defects / problems encountered
+                      </p>
+                      <p className="mt-1 whitespace-pre-wrap text-sm text-orange-900">
+                        {selectedJobCard.defectsEncountered}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              <section>
+                <h3 className="mb-4 flex items-center gap-2 text-sm font-bold text-gray-900">
+                  <History size={17} className="text-emerald-700" />
+                  Approval history and timeline
+                </h3>
+
+                <ApprovalTimeline card={selectedJobCard} />
+              </section>
+
+              <section className="rounded-xl border border-gray-200 p-4">
+                <h3 className="mb-3 text-sm font-bold text-gray-900">
+                  Recorded approval details
+                </h3>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <p className="text-xs text-gray-500">
+                      Supervisor
+                    </p>
+                    <p className="mt-1 text-sm font-semibold text-gray-900">
+                      {selectedJobCard.supervisorName || 'Not recorded'}
+                    </p>
+                    <p className="mt-1 text-xs text-gray-500">
+                      {formatDateTime(selectedJobCard.supervisorApprovedAt)}
+                    </p>
+                    {selectedJobCard.supervisorComments && (
+                      <p className="mt-2 whitespace-pre-wrap text-xs text-gray-600">
+                        {selectedJobCard.supervisorComments}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-gray-500">
+                      Head of Department
+                    </p>
+                    <p className="mt-1 text-sm font-semibold text-gray-900">
+                      {selectedJobCard.hodName || 'Not recorded'}
+                    </p>
+                    <p className="mt-1 text-xs text-gray-500">
+                      {formatDateTime(selectedJobCard.hodApprovedAt)}
+                    </p>
+                    {selectedJobCard.hodComments && (
+                      <p className="mt-2 whitespace-pre-wrap text-xs text-gray-600">
+                        {selectedJobCard.hodComments}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 border-t border-gray-200 bg-gray-50 px-5 py-3 sm:px-6">
+              <p className="text-[11px] text-gray-500">
+                {selectedJobCard.approvalHistory?.length || 0} recorded history events
+              </p>
+
+              <button
+                type="button"
+                onClick={() => setSelectedJobCard(null)}
+                className="rounded-lg bg-[#123d2b] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1c5a40]"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <style jsx global>{`
         @media print {

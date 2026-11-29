@@ -50,16 +50,57 @@ type Delegation = {
   } | null;
 };
 
+function normalizeRole(role: string) {
+  return role.trim().toLowerCase().replace(/[\s-]+/g, '_');
+}
+
 function formatRole(role: string) {
   return role
     .replace(/[_-]/g, ' ')
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+function getDelegationInstruction(role: string) {
+  const normalized = normalizeRole(role);
+
+  if (normalized === 'director') {
+    return 'As a Director, you can delegate your own approval authority to another Director only.';
+  }
+
+  if (
+    ['head_of_department', 'hod', 'department_head'].includes(normalized)
+  ) {
+    return 'As Head of Department, you can delegate your approval authority to a Senior Supervisor only.';
+  }
+
+  if (normalized === 'senior_supervisor') {
+    return 'As Senior Supervisor, you can delegate your approval authority to an authorised Supervisor only.';
+  }
+
+  return 'You can view approval delegations assigned to your account here.';
+}
+
+function getDelegateLabel(role: string) {
+  const normalized = normalizeRole(role);
+
+  if (normalized === 'director') return 'Select Another Director';
+  if (
+    ['head_of_department', 'hod', 'department_head'].includes(normalized)
+  ) {
+    return 'Select Senior Supervisor';
+  }
+  if (normalized === 'senior_supervisor') {
+    return 'Select Supervisor';
+  }
+
+  return 'Select Delegate';
+}
+
 function formatDate(value: string) {
   if (!value) return '—';
 
   const date = new Date(`${value.slice(0, 10)}T00:00:00`);
+
   return date.toLocaleDateString('en-KE', {
     day: '2-digit',
     month: 'short',
@@ -71,6 +112,7 @@ export default function OutOfOfficePage() {
   const [delegates, setDelegates] = useState<Delegate[]>([]);
   const [delegations, setDelegations] = useState<Delegation[]>([]);
   const [canCreate, setCanCreate] = useState(false);
+  const [currentRole, setCurrentRole] = useState('');
 
   const [delegateUserId, setDelegateUserId] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -101,9 +143,31 @@ export default function OutOfOfficePage() {
       setDelegates(data.eligibleDelegates || []);
       setDelegations(data.delegations || []);
       setCanCreate(Boolean(data.canCreateDelegation));
+
+      if (data.delegations?.length > 0) {
+        const ownDelegation = data.delegations.find(
+          (item: Delegation) => item.isMyDelegation,
+        );
+
+        const receivedDelegation = data.delegations.find(
+          (item: Delegation) => item.isDelegatedToMe,
+        );
+
+        setCurrentRole(
+          ownDelegation?.delegatorRole ||
+            receivedDelegation?.delegate?.role ||
+            '',
+        );
+      }
+
+      if (data.currentRole) {
+        setCurrentRole(data.currentRole);
+      }
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Unable to load delegation records.',
+        err instanceof Error
+          ? err.message
+          : 'Unable to load delegation records.',
       );
     } finally {
       setLoading(false);
@@ -120,8 +184,8 @@ export default function OutOfOfficePage() {
     setMessage('');
     setError('');
 
-    if (!delegateUserId || !startDate || !endDate) {
-      setError('Please select a delegate and enter both dates.');
+    if (!delegateUserId || !startDate || !endDate || !reason.trim()) {
+      setError('Please select a delegate, enter both dates and provide a reason.');
       return;
     }
 
@@ -140,7 +204,7 @@ export default function OutOfOfficePage() {
           delegateUserId: Number(delegateUserId),
           startDate,
           endDate,
-          reason,
+          reason: reason.trim(),
         }),
       });
 
@@ -159,7 +223,9 @@ export default function OutOfOfficePage() {
       await loadData();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Unable to create delegation.',
+        err instanceof Error
+          ? err.message
+          : 'Unable to create delegation.',
       );
     } finally {
       setSaving(false);
@@ -195,7 +261,9 @@ export default function OutOfOfficePage() {
       await loadData();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Unable to cancel delegation.',
+        err instanceof Error
+          ? err.message
+          : 'Unable to cancel delegation.',
       );
     } finally {
       setCancellingId(null);
@@ -203,6 +271,7 @@ export default function OutOfOfficePage() {
   }
 
   const myDelegations = delegations.filter((item) => item.isMyDelegation);
+
   const receivedDelegations = delegations.filter(
     (item) => item.isDelegatedToMe,
   );
@@ -224,12 +293,14 @@ export default function OutOfOfficePage() {
               <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-white/15">
                 <CalendarDays size={26} />
               </div>
+
               <h1 className="text-2xl font-bold sm:text-3xl">
                 Out of Office / Delegate Approval
               </h1>
+
               <p className="mt-2 max-w-2xl text-sm leading-6 text-emerald-100">
-                Delegate your approval authority to another authorised
-                supervisor or manager for a specified period.
+                Arrange temporary approval delegation during your absence.
+                Delegations must follow the authorised approval hierarchy.
               </p>
             </div>
 
@@ -274,7 +345,7 @@ export default function OutOfOfficePage() {
                     Create New Delegation
                   </h2>
                   <p className="mt-1 text-sm text-slate-500">
-                    Choose who will act on your behalf and specify the period.
+                    {getDelegationInstruction(currentRole)}
                   </p>
                 </div>
 
@@ -284,7 +355,7 @@ export default function OutOfOfficePage() {
                       htmlFor="delegate"
                       className="mb-2 block text-sm font-semibold text-slate-700"
                     >
-                      Delegate Approval To
+                      {getDelegateLabel(currentRole)}
                     </label>
 
                     <select
@@ -296,7 +367,8 @@ export default function OutOfOfficePage() {
                       required
                       className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
                     >
-                      <option value="">Select a supervisor or manager</option>
+                      <option value="">Select an eligible delegate</option>
+
                       {delegates.map((delegate) => (
                         <option key={delegate.id} value={delegate.id}>
                           {delegate.fullName} — {formatRole(delegate.role)}
@@ -322,6 +394,7 @@ export default function OutOfOfficePage() {
                       >
                         Start Date
                       </label>
+
                       <input
                         id="startDate"
                         type="date"
@@ -339,6 +412,7 @@ export default function OutOfOfficePage() {
                       >
                         End Date
                       </label>
+
                       <input
                         id="endDate"
                         type="date"
@@ -356,14 +430,16 @@ export default function OutOfOfficePage() {
                       htmlFor="reason"
                       className="mb-2 block text-sm font-semibold text-slate-700"
                     >
-                      Reason <span className="font-normal text-slate-400">(Optional)</span>
+                      Reason
                     </label>
+
                     <textarea
                       id="reason"
                       rows={3}
                       value={reason}
                       onChange={(event) => setReason(event.target.value)}
                       placeholder="Enter the reason for delegating approval..."
+                      required
                       className="w-full resize-y rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
                     />
                   </div>
@@ -384,6 +460,7 @@ export default function OutOfOfficePage() {
                     ) : (
                       <Send size={18} />
                     )}
+
                     {saving ? 'Submitting...' : 'Submit Delegation'}
                   </button>
                 </form>
@@ -392,8 +469,8 @@ export default function OutOfOfficePage() {
 
             {!canCreate && (
               <div className="mb-8 rounded-xl border border-blue-200 bg-blue-50 p-5 text-sm text-blue-900">
-                You can view approval delegations assigned to you here. Only
-                authorised managers can create new delegations.
+                You can view approval delegations assigned to you here. Your
+                account is not authorised to create new delegations.
               </div>
             )}
 
@@ -407,6 +484,7 @@ export default function OutOfOfficePage() {
                     Approval authority you have delegated to others.
                   </p>
                 </div>
+
                 <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-800">
                   {myDelegations.length}
                 </span>
@@ -430,12 +508,14 @@ export default function OutOfOfficePage() {
                               size={19}
                               className="text-emerald-800"
                             />
+
                             <h3 className="font-bold text-slate-900">
                               {item.delegate?.fullName ||
                                 item.delegate?.username ||
                                 'Unknown delegate'}
                             </h3>
                           </div>
+
                           <p className="mt-1 text-sm text-slate-500">
                             {item.delegate?.designation ||
                               formatRole(item.delegate?.role || 'Delegate')}
@@ -454,6 +534,7 @@ export default function OutOfOfficePage() {
                           ) : (
                             <XCircle size={14} />
                           )}
+
                           {item.status === 'active' ? 'Active' : 'Cancelled'}
                         </span>
                       </div>
@@ -465,6 +546,7 @@ export default function OutOfOfficePage() {
                             {formatDate(item.startDate)}
                           </p>
                         </div>
+
                         <div className="rounded-lg bg-slate-50 p-3">
                           <p className="text-xs text-slate-500">End Date</p>
                           <p className="mt-1 font-semibold text-slate-800">
@@ -492,6 +574,7 @@ export default function OutOfOfficePage() {
                             ) : (
                               <XCircle size={16} />
                             )}
+
                             Cancel Delegation
                           </button>
                         </div>
@@ -512,6 +595,7 @@ export default function OutOfOfficePage() {
                     Approval authority delegated to your account.
                   </p>
                 </div>
+
                 <span className="rounded-full bg-blue-100 px-3 py-1 text-sm font-semibold text-blue-800">
                   {receivedDelegations.length}
                 </span>
@@ -535,9 +619,12 @@ export default function OutOfOfficePage() {
                               item.delegator?.username ||
                               'Unknown delegator'}
                           </p>
+
                           <p className="mt-1 text-sm text-slate-500">
                             {formatRole(
-                              item.delegatorRole || item.delegator?.role || '',
+                              item.delegatorRole ||
+                                item.delegator?.role ||
+                                '',
                             )}
                           </p>
                         </div>
@@ -559,6 +646,7 @@ export default function OutOfOfficePage() {
                           {formatDate(item.startDate)} –{' '}
                           {formatDate(item.endDate)}
                         </span>
+
                         <span className="inline-flex items-center gap-2">
                           <Clock size={16} />
                           {item.reason || 'No reason provided'}

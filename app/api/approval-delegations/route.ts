@@ -1,6 +1,15 @@
 
 import { NextRequest, NextResponse } from 'next/server';
-import { and, desc, eq, gte, inArray, lte, or } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  lte,
+  ne,
+  or,
+} from 'drizzle-orm';
 
 import { db } from '@/db';
 import {
@@ -14,49 +23,63 @@ function normalizeRole(role: string | null | undefined): string {
   return (role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
 }
 
-function isAllowedDelegator(role: string): boolean {
-  return [
-    'senior_supervisor',
-    'head_of_department',
-    'hod',
-    'department_head',
-    'director',
-  ].includes(normalizeRole(role));
+function getAllowedDelegateRoles(delegatorRole: string): string[] {
+  const role = normalizeRole(delegatorRole);
+
+  if (role === 'director') {
+    return ['director'];
+  }
+
+  if (
+    role === 'head_of_department' ||
+    role === 'hod' ||
+    role === 'department_head'
+  ) {
+    return ['senior_supervisor'];
+  }
+
+  if (role === 'senior_supervisor') {
+    return ['supervisor'];
+  }
+
+  return [];
 }
 
-function isAllowedDelegate(role: string): boolean {
-  return [
-    'supervisor',
-    'senior_supervisor',
-    'head_of_department',
-    'hod',
-    'department_head',
-    'director',
-  ].includes(normalizeRole(role));
-}
-
-function isValidDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-
-  const dateValue = new Date(`${value}T00:00:00.000Z`);
-
-  return (
-    !Number.isNaN(dateValue.getTime()) &&
-    dateValue.toISOString().slice(0, 10) === value
+function isAllowedDelegate(
+  delegatorRole: string,
+  delegateRole: string,
+): boolean {
+  return getAllowedDelegateRoles(delegatorRole).includes(
+    normalizeRole(delegateRole),
   );
 }
 
-async function getActiveAccount(userId: number) {
+function validDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+
+  const date = new Date(`${value}T00:00:00`);
+
+  return !Number.isNaN(date.getTime()) &&
+    date.toISOString().slice(0, 10) === value;
+}
+
+async function getCurrentAccount() {
+  const session = await getSession();
+
+  if (!session?.userId) {
+    return null;
+  }
+
   const [account] = await db
     .select({
       id: appUsers.id,
+      employeeId: appUsers.employeeId,
       username: appUsers.username,
       role: appUsers.role,
       isActive: appUsers.isActive,
-      employeeId: appUsers.employeeId,
     })
     .from(appUsers)
-    .where(eq(appUsers.id, userId))
+    .where(eq(appUsers.id, Number(session.userId)))
     .limit(1);
 
   if (!account || account.isActive !== 'yes') {
@@ -66,93 +89,34 @@ async function getActiveAccount(userId: number) {
   return account;
 }
 
-async function getUserDetails(userIds: number[]) {
-  const uniqueIds = [...new Set(userIds)];
-
-  if (uniqueIds.length === 0) {
-    return new Map<
-      number,
-      { username: string; role: string; fullName: string; designation: string | null }
-    >();
-  }
-
-  const accounts = await db
-    .select({
-      id: appUsers.id,
-      username: appUsers.username,
-      role: appUsers.role,
-      employeeId: appUsers.employeeId,
-    })
-    .from(appUsers)
-    .where(inArray(appUsers.id, uniqueIds));
-
-  const employeeIds = accounts
-    .map((account) => account.employeeId)
-    .filter((id): id is number => id !== null);
-
-  const employeeRecords =
-    employeeIds.length > 0
-      ? await db
-          .select({
-            id: employees.id,
-            fullName: employees.fullName,
-            designation: employees.designation,
-          })
-          .from(employees)
-          .where(inArray(employees.id, employeeIds))
-      : [];
-
-  const employeeMap = new Map(
-    employeeRecords.map((employee) => [employee.id, employee]),
-  );
-
-  const result = new Map<
-    number,
-    { username: string; role: string; fullName: string; designation: string | null }
-  >();
-
-  for (const account of accounts) {
-    const employee = account.employeeId
-      ? employeeMap.get(account.employeeId)
-      : undefined;
-
-    result.set(account.id, {
-      username: account.username,
-      role: account.role,
-      fullName: employee?.fullName || account.username,
-      designation: employee?.designation || null,
-    });
-  }
-
-  return result;
-}
-
-// ============================================================
-// GET: VIEW DELEGATIONS AND ELIGIBLE DELEGATES
-// ============================================================
-
+// GET: Load delegations and eligible delegates.
 export async function GET() {
   try {
-    const session = await getSession();
+    const account = await getCurrentAccount();
 
-    if (!session) {
+    if (!account) {
       return NextResponse.json(
-        { success: false, message: 'Please log in.' },
+        { success: false, message: 'Unauthorized.' },
         { status: 401 },
       );
     }
 
-    const account = await getActiveAccount(Number(session.userId));
+    const allowedRoles = getAllowedDelegateRoles(account.role);
 
-    if (!account) {
-      return NextResponse.json(
-        { success: false, message: 'Your account is inactive or unavailable.' },
-        { status: 403 },
-      );
-    }
-
-    const delegations = await db
-      .select()
+    const delegationRows = await db
+      .select({
+        id: approvalDelegations.id,
+        delegatorUserId: approvalDelegations.delegatorUserId,
+        delegateUserId: approvalDelegations.delegateUserId,
+        delegatorRole: approvalDelegations.delegatorRole,
+        startDate: approvalDelegations.startDate,
+        endDate: approvalDelegations.endDate,
+        reason: approvalDelegations.reason,
+        status: approvalDelegations.status,
+        createdAt: approvalDelegations.createdAt,
+        cancelledAt: approvalDelegations.cancelledAt,
+        cancelledBy: approvalDelegations.cancelledBy,
+      })
       .from(approvalDelegations)
       .where(
         or(
@@ -162,113 +126,134 @@ export async function GET() {
       )
       .orderBy(desc(approvalDelegations.createdAt));
 
-    const userIds = delegations.flatMap((delegation) => [
-      delegation.delegatorUserId,
-      delegation.delegateUserId,
-      delegation.createdBy,
-      ...(delegation.cancelledBy ? [delegation.cancelledBy] : []),
-    ]);
+    const relatedUserIds = [
+      ...new Set(
+        delegationRows.flatMap((row) => [
+          row.delegatorUserId,
+          row.delegateUserId,
+        ]),
+      ),
+    ];
 
-    const userDetails = await getUserDetails(userIds);
+    const relatedUsers = relatedUserIds.length > 0
+      ? await db
+          .select({
+            id: appUsers.id,
+            username: appUsers.username,
+            role: appUsers.role,
+            employeeId: appUsers.employeeId,
+            fullName: employees.fullName,
+          })
+          .from(appUsers)
+          .leftJoin(employees, eq(appUsers.employeeId, employees.id))
+          .where(inArray(appUsers.id, relatedUserIds))
+      : [];
 
-    const formattedDelegations = delegations.map((delegation) => ({
-      ...delegation,
-      delegator: userDetails.get(delegation.delegatorUserId) || null,
-      delegate: userDetails.get(delegation.delegateUserId) || null,
-      creator: userDetails.get(delegation.createdBy) || null,
-      canceller: delegation.cancelledBy
-        ? userDetails.get(delegation.cancelledBy) || null
-        : null,
-      isMyDelegation: delegation.delegatorUserId === account.id,
-      isDelegatedToMe: delegation.delegateUserId === account.id,
+    const userMap = new Map(
+      relatedUsers.map((user) => [user.id, user]),
+    );
+
+    const formattedDelegations = delegationRows.map((row) => {
+      const delegator = userMap.get(row.delegatorUserId);
+      const delegate = userMap.get(row.delegateUserId);
+
+      return {
+        id: row.id,
+        delegatorUserId: row.delegatorUserId,
+        delegateUserId: row.delegateUserId,
+        delegatorRole: row.delegatorRole,
+        startDate: row.startDate,
+        endDate: row.endDate,
+        reason: row.reason,
+        status: row.status,
+        isActive: row.status === 'active',
+        createdAt: row.createdAt,
+        cancelledAt: row.cancelledAt,
+        cancelledBy: row.cancelledBy,
+        delegator: {
+          id: row.delegatorUserId,
+          username: delegator?.username || '',
+          role: delegator?.role || row.delegatorRole,
+          fullName: delegator?.fullName || null,
+        },
+        delegate: {
+          id: row.delegateUserId,
+          username: delegate?.username || '',
+          role: delegate?.role || '',
+          fullName: delegate?.fullName || null,
+        },
+        isMyDelegation: row.delegatorUserId === account.id,
+        isDelegatedToMe: row.delegateUserId === account.id,
+      };
+    });
+
+    const eligibleAccounts = allowedRoles.length > 0
+      ? await db
+          .select({
+            id: appUsers.id,
+            username: appUsers.username,
+            role: appUsers.role,
+            employeeId: appUsers.employeeId,
+            fullName: employees.fullName,
+          })
+          .from(appUsers)
+          .leftJoin(employees, eq(appUsers.employeeId, employees.id))
+          .where(
+            and(
+              eq(appUsers.isActive, 'yes'),
+              ne(appUsers.id, account.id),
+              inArray(appUsers.role, allowedRoles),
+            ),
+          )
+      : [];
+
+    const eligibleDelegates = eligibleAccounts.map((user) => ({
+      id: user.id,
+      username: user.username,
+      role: user.role,
+      employeeId: user.employeeId,
+      fullName: user.fullName,
     }));
-
-    let eligibleDelegates: Array<{
-      id: number;
-      username: string;
-      fullName: string;
-      role: string;
-      designation: string | null;
-    }> = [];
-
-    if (isAllowedDelegator(account.role)) {
-      const eligibleAccounts = await db
-        .select({
-          id: appUsers.id,
-          username: appUsers.username,
-          role: appUsers.role,
-          employeeId: appUsers.employeeId,
-        })
-        .from(appUsers)
-        .where(eq(appUsers.isActive, 'yes'));
-
-      const eligible = eligibleAccounts.filter(
-        (candidate) =>
-          candidate.id !== account.id && isAllowedDelegate(candidate.role),
-      );
-
-      const eligibleDetails = await getUserDetails(
-        eligible.map((candidate) => candidate.id),
-      );
-
-      eligibleDelegates = eligible.map((candidate) => {
-        const details = eligibleDetails.get(candidate.id);
-
-        return {
-          id: candidate.id,
-          username: candidate.username,
-          fullName: details?.fullName || candidate.username,
-          role: candidate.role,
-          designation: details?.designation || null,
-        };
-      });
-    }
 
     return NextResponse.json({
       success: true,
+      currentRole: account.role,
       delegations: formattedDelegations,
       eligibleDelegates,
-      canCreateDelegation: isAllowedDelegator(account.role),
+      canCreateDelegation: allowedRoles.length > 0,
     });
   } catch (error) {
     console.error('GET approval delegations error:', error);
 
     return NextResponse.json(
-      { success: false, message: 'Unable to load approval delegations.' },
+      {
+        success: false,
+        message: 'Failed to load approval delegations.',
+      },
       { status: 500 },
     );
   }
 }
 
-// ============================================================
-// POST: CREATE A DELEGATION
-// ============================================================
-
+// POST: Create a delegation for the logged-in user's own authority.
 export async function POST(request: NextRequest) {
   try {
-    const session = await getSession();
+    const account = await getCurrentAccount();
 
-    if (!session) {
+    if (!account) {
       return NextResponse.json(
-        { success: false, message: 'Please log in.' },
+        { success: false, message: 'Unauthorized.' },
         { status: 401 },
       );
     }
 
-    const account = await getActiveAccount(Number(session.userId));
+    const allowedRoles = getAllowedDelegateRoles(account.role);
 
-    if (!account) {
-      return NextResponse.json(
-        { success: false, message: 'Your account is inactive or unavailable.' },
-        { status: 403 },
-      );
-    }
-
-    if (!isAllowedDelegator(account.role)) {
+    if (allowedRoles.length === 0) {
       return NextResponse.json(
         {
           success: false,
-          message: 'Your account is not authorised to delegate approval.',
+          message: 'You are not authorised to delegate approval authority.',
         },
         { status: 403 },
       );
@@ -277,54 +262,81 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
 
     const delegateUserId = Number(body.delegateUserId);
-    const startDate =
-      typeof body.startDate === 'string' ? body.startDate.trim() : '';
-    const endDate =
-      typeof body.endDate === 'string' ? body.endDate.trim() : '';
-    const reason =
-      typeof body.reason === 'string' ? body.reason.trim() : '';
+    const startDate = String(body.startDate || '').trim();
+    const endDate = String(body.endDate || '').trim();
+    const reason = String(body.reason || '').trim();
 
-    if (!Number.isInteger(delegateUserId) || delegateUserId <= 0) {
+    if (
+      !Number.isInteger(delegateUserId) ||
+      delegateUserId <= 0 ||
+      !startDate ||
+      !endDate ||
+      !reason
+    ) {
       return NextResponse.json(
-        { success: false, message: 'Please select a valid delegate.' },
+        {
+          success: false,
+          message: 'Select a delegate, start date, end date, and provide a reason.',
+        },
+        { status: 400 },
+      );
+    }
+
+    if (!validDate(startDate) || !validDate(endDate)) {
+      return NextResponse.json(
+        { success: false, message: 'Enter valid delegation dates.' },
+        { status: 400 },
+      );
+    }
+
+    if (endDate < startDate) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'The end date cannot be before the start date.',
+        },
         { status: 400 },
       );
     }
 
     if (delegateUserId === account.id) {
       return NextResponse.json(
-        { success: false, message: 'You cannot delegate approval to yourself.' },
+        { success: false, message: 'You cannot delegate to yourself.' },
         { status: 400 },
       );
     }
 
-    if (!isValidDate(startDate) || !isValidDate(endDate)) {
-      return NextResponse.json(
-        { success: false, message: 'Please enter valid start and end dates.' },
-        { status: 400 },
-      );
-    }
+    const [delegate] = await db
+      .select({
+        id: appUsers.id,
+        username: appUsers.username,
+        role: appUsers.role,
+        isActive: appUsers.isActive,
+      })
+      .from(appUsers)
+      .where(eq(appUsers.id, delegateUserId))
+      .limit(1);
 
-    if (startDate > endDate) {
-      return NextResponse.json(
-        { success: false, message: 'The end date cannot be before the start date.' },
-        { status: 400 },
-      );
-    }
-
-    const delegate = await getActiveAccount(delegateUserId);
-
-    if (!delegate || !isAllowedDelegate(delegate.role)) {
+    if (!delegate || delegate.isActive !== 'yes') {
       return NextResponse.json(
         {
           success: false,
-          message: 'The selected account is not an eligible active delegate.',
+          message: 'The selected delegate is not active.',
         },
         { status: 400 },
       );
     }
 
-    // Prevent overlapping active delegations by the same person.
+    if (!isAllowedDelegate(account.role, delegate.role)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'The selected user is not eligible to receive your approval delegation.',
+        },
+        { status: 403 },
+      );
+    }
+
     const overlapping = await db
       .select({ id: approvalDelegations.id })
       .from(approvalDelegations)
@@ -342,8 +354,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            'You already have an active delegation that overlaps these dates. Cancel it or choose different dates.',
+          message: 'You already have an active delegation that overlaps these dates.',
         },
         { status: 409 },
       );
@@ -351,87 +362,87 @@ export async function POST(request: NextRequest) {
 
     await db.insert(approvalDelegations).values({
       delegatorUserId: account.id,
-      delegateUserId: delegate.id,
+      delegateUserId,
       delegatorRole: account.role,
       startDate,
       endDate,
-      reason: reason || null,
+      reason,
       status: 'active',
       createdBy: account.id,
     });
 
     return NextResponse.json({
       success: true,
-      message: `Approval authority delegated to ${delegate.username}.`,
+      message: 'Approval delegation created successfully.',
     });
   } catch (error) {
-    console.error('POST approval delegation error:', error);
+    console.error('POST approval delegations error:', error);
 
     return NextResponse.json(
-      { success: false, message: 'Unable to create the approval delegation.' },
+      {
+        success: false,
+        message: 'Failed to create approval delegation.',
+      },
       { status: 500 },
     );
   }
 }
 
-// ============================================================
-// PATCH: CANCEL A DELEGATION
-// ============================================================
-
+// PATCH: Cancel a delegation created by the logged-in user.
 export async function PATCH(request: NextRequest) {
   try {
-    const session = await getSession();
+    const account = await getCurrentAccount();
 
-    if (!session) {
+    if (!account) {
       return NextResponse.json(
-        { success: false, message: 'Please log in.' },
+        { success: false, message: 'Unauthorized.' },
         { status: 401 },
       );
     }
 
-    const account = await getActiveAccount(Number(session.userId));
-
-    if (!account) {
-      return NextResponse.json(
-        { success: false, message: 'Your account is inactive or unavailable.' },
-        { status: 403 },
-      );
-    }
-
     const body = await request.json();
-    const delegationId = Number(body.id);
+    const delegationId = Number(body.delegationId);
 
     if (!Number.isInteger(delegationId) || delegationId <= 0) {
       return NextResponse.json(
-        { success: false, message: 'A valid delegation ID is required.' },
+        { success: false, message: 'Invalid delegation ID.' },
         { status: 400 },
       );
     }
 
     const [delegation] = await db
-      .select()
+      .select({
+        id: approvalDelegations.id,
+        delegatorUserId: approvalDelegations.delegatorUserId,
+        status: approvalDelegations.status,
+      })
       .from(approvalDelegations)
-      .where(
-        and(
-          eq(approvalDelegations.id, delegationId),
-          eq(approvalDelegations.delegatorUserId, account.id),
-        ),
-      )
+      .where(eq(approvalDelegations.id, delegationId))
       .limit(1);
 
     if (!delegation) {
       return NextResponse.json(
+        { success: false, message: 'Delegation not found.' },
+        { status: 404 },
+      );
+    }
+
+    if (delegation.delegatorUserId !== account.id) {
+      return NextResponse.json(
         {
           success: false,
-          message: 'Delegation not found or you are not authorised to cancel it.',
+          message: 'You can only cancel delegations that you created.',
         },
-        { status: 404 },
+        { status: 403 },
       );
     }
 
     if (delegation.status !== 'active') {
       return NextResponse.json(
-        { success: false, message: 'This delegation is already cancelled.' },
+        {
+          success: false,
+          message: 'This delegation is already cancelled.',
+        },
         { status: 400 },
       );
     }
@@ -443,23 +454,20 @@ export async function PATCH(request: NextRequest) {
         cancelledAt: new Date(),
         cancelledBy: account.id,
       })
-      .where(
-        and(
-          eq(approvalDelegations.id, delegationId),
-          eq(approvalDelegations.delegatorUserId, account.id),
-          eq(approvalDelegations.status, 'active'),
-        ),
-      );
+      .where(eq(approvalDelegations.id, delegationId));
 
     return NextResponse.json({
       success: true,
-      message: 'The approval delegation has been cancelled.',
+      message: 'Delegation cancelled successfully.',
     });
   } catch (error) {
-    console.error('PATCH approval delegation error:', error);
+    console.error('PATCH approval delegations error:', error);
 
     return NextResponse.json(
-      { success: false, message: 'Unable to cancel the approval delegation.' },
+      {
+        success: false,
+        message: 'Failed to cancel approval delegation.',
+      },
       { status: 500 },
     );
   }
