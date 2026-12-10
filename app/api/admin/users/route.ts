@@ -1,6 +1,6 @@
 
 import { NextResponse } from 'next/server';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, ne } from 'drizzle-orm';
 import { hash } from 'bcryptjs';
 
 import { db } from '@/db';
@@ -93,17 +93,9 @@ export async function POST(request: Request) {
 
     const body = await request.json();
 
-    const username = String(
-      body.username ?? '',
-    ).trim();
-
-    const password = String(
-      body.password ?? '',
-    );
-
-    const role = String(
-      body.role ?? '',
-    ).trim();
+    const username = String(body.username ?? '').trim();
+    const password = String(body.password ?? '');
+    const role = String(body.role ?? '').trim();
 
     const employeeId =
       body.employeeId === null ||
@@ -112,7 +104,6 @@ export async function POST(request: Request) {
         ? null
         : Number(body.employeeId);
 
-    // Validate required fields.
     if (!username || !password || !role) {
       return NextResponse.json(
         {
@@ -123,7 +114,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Validate username.
     if (!/^[a-zA-Z0-9._-]{3,50}$/.test(username)) {
       return NextResponse.json(
         {
@@ -135,28 +125,16 @@ export async function POST(request: Request) {
       );
     }
 
-    // Validate password.
-    if (password.length < 12) {
+    if (password.length < 12 || password.length > 128) {
       return NextResponse.json(
         {
           success: false,
-          message: 'Password must contain at least 12 characters.',
+          message: 'Password must contain 12-128 characters.',
         },
         { status: 400 },
       );
     }
 
-    if (password.length > 128) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: 'Password cannot exceed 128 characters.',
-        },
-        { status: 400 },
-      );
-    }
-
-    // Validate role.
     if (!isValidRole(role)) {
       return NextResponse.json(
         {
@@ -167,7 +145,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // All non-admin accounts must be linked to an employee.
     if (role !== ROLES.SYSTEM_ADMIN && employeeId === null) {
       return NextResponse.json(
         {
@@ -192,11 +169,8 @@ export async function POST(request: Request) {
       );
     }
 
-    // Check whether username already exists.
     const existingUsername = await db
-      .select({
-        id: appUsers.id,
-      })
+      .select({ id: appUsers.id })
       .from(appUsers)
       .where(eq(appUsers.username, username))
       .limit(1);
@@ -211,7 +185,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Validate the selected employee.
     if (employeeId !== null) {
       const selectedEmployee = await db
         .select({
@@ -255,11 +228,8 @@ export async function POST(request: Request) {
         );
       }
 
-      // Prevent one employee from having multiple accounts.
       const existingEmployeeAccount = await db
-        .select({
-          id: appUsers.id,
-        })
+        .select({ id: appUsers.id })
         .from(appUsers)
         .where(eq(appUsers.employeeId, employeeId))
         .limit(1);
@@ -276,10 +246,8 @@ export async function POST(request: Request) {
       }
     }
 
-    // Securely hash the password.
     const passwordHash = await hash(password, 12);
 
-    // Create the application account.
     const result = await db.insert(appUsers).values({
       username,
       passwordHash,
@@ -309,6 +277,124 @@ export async function POST(request: Request) {
       {
         success: false,
         message: 'Failed to create application user.',
+      },
+      { status: 500 },
+    );
+  }
+}
+
+// ============================================================
+// PUT - EDIT APPLICATION USERNAME
+// SYSTEM ADMINISTRATOR ONLY
+// PRESERVES PASSWORD, ROLE AND EMPLOYEE ASSOCIATION
+// ============================================================
+
+export async function PUT(request: Request) {
+  try {
+    const session = await requireAnyRole([
+      ROLES.SYSTEM_ADMIN,
+    ]);
+
+    if (!session) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Only the System Administrator can edit users.',
+        },
+        { status: 403 },
+      );
+    }
+
+    const body = await request.json();
+
+    const id = Number(body.id);
+    const username = String(body.username ?? '').trim();
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Invalid application user ID.',
+        },
+        { status: 400 },
+      );
+    }
+
+    if (!/^[a-zA-Z0-9._-]{3,50}$/.test(username)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            'Username must be 3-50 characters and contain only letters, numbers, dots, underscores or hyphens.',
+        },
+        { status: 400 },
+      );
+    }
+
+    const existingUser = await db
+      .select({
+        id: appUsers.id,
+        username: appUsers.username,
+      })
+      .from(appUsers)
+      .where(eq(appUsers.id, id))
+      .limit(1);
+
+    if (existingUser.length === 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Application user not found.',
+        },
+        { status: 404 },
+      );
+    }
+
+    const duplicateUsername = await db
+      .select({
+        id: appUsers.id,
+      })
+      .from(appUsers)
+      .where(
+        eq(appUsers.username, username),
+      )
+      .limit(1);
+
+    if (
+      duplicateUsername.length > 0 &&
+      duplicateUsername[0].id !== id
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'This username is already being used by another account.',
+        },
+        { status: 409 },
+      );
+    }
+
+    await db
+      .update(appUsers)
+      .set({
+        username,
+      })
+      .where(eq(appUsers.id, id));
+
+    return NextResponse.json({
+      success: true,
+      message: 'Application username updated successfully.',
+      user: {
+        id,
+        username,
+      },
+    });
+  } catch (error) {
+    console.error('PUT admin users error:', error);
+
+    return NextResponse.json(
+      {
+        success: false,
+        message: 'Failed to update application username.',
       },
       { status: 500 },
     );
