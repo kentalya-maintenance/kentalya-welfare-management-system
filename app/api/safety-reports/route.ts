@@ -4,6 +4,7 @@ import { and, desc, eq, inArray, or } from 'drizzle-orm';
 
 import { db } from '@/db';
 import {
+  appUsers,
   employees,
   employeeSupervisorAssignments,
   safetyReports,
@@ -115,9 +116,95 @@ export async function GET() {
       );
     }
 
+    // ============================================================
+    // GET EMPLOYEE NAMES AND NUMBERS FOR THE REPORTS
+    // ============================================================
+
+    const reportedEmployeeIds = Array.from(
+      new Set(
+        reports
+          .map((report) => report.reportedByEmployeeId)
+          .filter((id): id is number => typeof id === 'number'),
+      ),
+    );
+
+    const reportUserIds = Array.from(
+      new Set(
+        reports
+          .map((report) => report.reportedByUserId)
+          .filter((id): id is number => typeof id === 'number'),
+      ),
+    );
+
+    // Find the app users who submitted the reports.
+    const submittingUsers =
+      reportUserIds.length > 0
+        ? await db
+            .select({
+              id: appUsers.id,
+              employeeId: appUsers.employeeId,
+            })
+            .from(appUsers)
+            .where(inArray(appUsers.id, reportUserIds))
+        : [];
+
+    // Collect employee IDs from both report submitters and app users.
+    const submittedEmployeeIds = submittingUsers
+      .map((user) => user.employeeId)
+      .filter((id): id is number => typeof id === 'number');
+
+    const employeeIds = Array.from(
+      new Set([...reportedEmployeeIds, ...submittedEmployeeIds]),
+    );
+
+    // Retrieve employee names and employee numbers.
+    const employeeRecords =
+      employeeIds.length > 0
+        ? await db
+            .select({
+              id: employees.id,
+              fullName: employees.fullName,
+              employeeNumber: employees.employeeNumber,
+            })
+            .from(employees)
+            .where(inArray(employees.id, employeeIds))
+        : [];
+
+    const employeeMap = new Map(
+      employeeRecords.map((employee) => [employee.id, employee]),
+    );
+
+    const userMap = new Map(
+      submittingUsers.map((user) => [user.id, user]),
+    );
+
+    // Add readable employee information without changing stored IDs.
+    const enrichedReports = reports.map((report) => {
+      const reportedEmployee = report.reportedByEmployeeId
+        ? employeeMap.get(report.reportedByEmployeeId)
+        : undefined;
+
+      const submittingUser = report.reportedByUserId
+        ? userMap.get(report.reportedByUserId)
+        : undefined;
+
+      const submittingEmployee = submittingUser?.employeeId
+        ? employeeMap.get(submittingUser.employeeId)
+        : undefined;
+
+      return {
+        ...report,
+        reportedByEmployeeName: reportedEmployee?.fullName ?? null,
+        reportedByEmployeeNumber:
+          reportedEmployee?.employeeNumber ?? null,
+        submittedByEmployeeNumber:
+          submittingEmployee?.employeeNumber ?? null,
+      };
+    });
+
     return NextResponse.json({
       success: true,
-      reports,
+      reports: enrichedReports,
     });
   } catch (error) {
     console.error('[GET /api/safety-reports] error:', error);

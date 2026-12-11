@@ -25,7 +25,7 @@ export async function GET() {
         {
           success: false,
           canAssign: false,
-          message: 'You are not authorised to assign safety reports.',
+          message: 'You are not authorised to assign employees.',
         },
         { status: 403 },
       );
@@ -33,8 +33,13 @@ export async function GET() {
 
     let records;
 
-    // System administrator: all active Welfare employees.
-    if (session.role === ROLES.SYSTEM_ADMIN) {
+    // System administrator, HOD and Senior Supervisor:
+    // all active Welfare employees.
+    if (
+      session.role === ROLES.SYSTEM_ADMIN ||
+      session.role === ROLES.HEAD_OF_DEPARTMENT ||
+      session.role === ROLES.SENIOR_SUPERVISOR
+    ) {
       records = await db
         .select({
           id: employees.id,
@@ -51,25 +56,7 @@ export async function GET() {
         .orderBy(asc(employees.fullName));
     }
 
-    // Head of Department: all active Welfare employees.
-    else if (session.role === ROLES.HEAD_OF_DEPARTMENT) {
-      records = await db
-        .select({
-          id: employees.id,
-          fullName: employees.fullName,
-          employeeNumber: employees.employeeNumber,
-        })
-        .from(employees)
-        .where(
-          and(
-            eq(employees.department, 'Welfare'),
-            eq(employees.status, 'active'),
-          ),
-        )
-        .orderBy(asc(employees.fullName));
-    }
-
-    // Supervisor: only employees assigned to that supervisor.
+    // Supervisors: only employees assigned to them.
     else if (session.role === ROLES.SUPERVISOR) {
       if (!session.employeeId) {
         return NextResponse.json({
@@ -113,7 +100,7 @@ export async function GET() {
         {
           success: false,
           canAssign: false,
-          message: 'Your role cannot assign safety reports.',
+          message: 'Your role cannot assign employees.',
         },
         { status: 403 },
       );
@@ -131,7 +118,7 @@ export async function GET() {
       {
         success: false,
         canAssign: false,
-        message: 'Failed to load employees for assignment.',
+        message: 'Failed to load employees.',
       },
       { status: 500 },
     );
