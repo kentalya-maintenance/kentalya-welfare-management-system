@@ -1,4 +1,4 @@
-
+﻿
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -71,6 +71,8 @@ export default function AdminUsersPage() {
 
   const [editingUser, setEditingUser] = useState<AppUser | null>(null);
   const [editedUsername, setEditedUsername] = useState('');
+  const [editedRole, setEditedRole] = useState('');
+  const [editedEmployeeId, setEditedEmployeeId] = useState('');
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -86,11 +88,11 @@ export default function AdminUsersPage() {
       const employeesData = await employeesResponse.json();
 
       if (!usersResponse.ok) {
-        throw new Error(usersData.error || 'Failed to load registered users.');
+        throw new Error(usersData.message || usersData.error || 'Failed to load registered users.');
       }
 
       if (!employeesResponse.ok) {
-        throw new Error(employeesData.error || 'Failed to load employees.');
+        throw new Error(employeesData.message || employeesData.error || 'Failed to load employees.');
       }
 
       setUsers(usersData.users || []);
@@ -146,7 +148,7 @@ export default function AdminUsersPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || 'Failed to create user.');
+        throw new Error(data.message || data.error || 'Failed to create user.');
       }
 
       setMessage('User account created successfully.');
@@ -166,6 +168,8 @@ export default function AdminUsersPage() {
   function startEditing(user: AppUser) {
     setEditingUser(user);
     setEditedUsername(user.username);
+    setEditedRole(user.role);
+    setEditedEmployeeId(user.employeeId ? String(user.employeeId) : '');
     setError('');
     setMessage('');
   }
@@ -173,6 +177,8 @@ export default function AdminUsersPage() {
   function cancelEditing() {
     setEditingUser(null);
     setEditedUsername('');
+    setEditedRole('');
+    setEditedEmployeeId('');
   }
 
   async function saveUsername(event: React.FormEvent<HTMLFormElement>) {
@@ -191,13 +197,15 @@ export default function AdminUsersPage() {
         body: JSON.stringify({
           id: editingUser.id,
           username: editedUsername.trim(),
+          role: editedRole,
+          employeeId: editedEmployeeId ? Number(editedEmployeeId) : null,
         }),
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || 'Failed to update username.');
+        throw new Error(data.message || data.error || 'Failed to update username.');
       }
 
       setMessage('Username updated successfully.');
@@ -460,7 +468,7 @@ export default function AdminUsersPage() {
                           {user.employeeName || 'Not linked'}
                         </div>
                         <div className="text-xs text-slate-500">
-                          {user.employeeNumber || '—'}
+                          {user.employeeNumber || 'â€”'}
                         </div>
                       </td>
 
@@ -474,7 +482,7 @@ export default function AdminUsersPage() {
                       <td className="px-5 py-4 text-slate-600">
                         <span className="inline-flex items-center gap-1.5">
                           <Building2 size={15} className="text-slate-400" />
-                          {user.department || '—'}
+                          {user.department || 'â€”'}
                         </span>
                       </td>
 
@@ -562,6 +570,45 @@ export default function AdminUsersPage() {
               </p>
             </div>
 
+            <div className="mb-4 space-y-4">
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700">
+                  Application Role
+                </label>
+                <select
+                  required
+                  value={editedRole}
+                  onChange={(event) => setEditedRole(event.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm"
+                >
+                  {roles.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700">
+                  Linked Employee
+                </label>
+                <select
+                  value={editedEmployeeId}
+                  required={editedRole !== 'system_admin'}
+                  onChange={(event) => setEditedEmployeeId(event.target.value)}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm"
+                >
+                  <option value="">No employee linked</option>
+                  {employees.map((employee) => (
+                    <option key={employee.id} value={employee.id}>
+                      {employee.employeeNumber} - {employee.fullName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
             <form onSubmit={saveUsername}>
               <label className="mb-1 block text-sm font-medium text-slate-700">
                 Application Username
@@ -572,7 +619,7 @@ export default function AdminUsersPage() {
                 minLength={3}
                 maxLength={50}
                 pattern="[a-zA-Z0-9._-]{3,50}"
-                title="Use 3–50 letters, numbers, dots, underscores or hyphens."
+                title="Use 3â€“50 letters, numbers, dots, underscores or hyphens."
                 value={editedUsername}
                 onChange={(event) => setEditedUsername(event.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
@@ -580,7 +627,7 @@ export default function AdminUsersPage() {
               />
 
               <p className="mt-2 text-xs text-slate-500">
-                Use 3–50 characters: letters, numbers, dots, underscores or hyphens.
+                Use 3â€“50 characters: letters, numbers, dots, underscores or hyphens.
               </p>
 
               <div className="mt-6 flex justify-end gap-3">
@@ -609,3 +656,4 @@ export default function AdminUsersPage() {
     </div>
   );
 }
+

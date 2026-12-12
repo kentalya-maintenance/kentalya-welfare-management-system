@@ -38,7 +38,7 @@ const modules = [
     title: 'Job Card Approvals',
     description: 'Review, verify and approve daily Welfare employee job reports.',
     icon: ClipboardCheck,
-    gradient: 'from-emerald-600 to-teal-700',
+    gradient: 'from-emerald-500 to-teal-600',
     status: 'Core module',
     href: '/job-card-approvals',
   },
@@ -46,7 +46,7 @@ const modules = [
     title: 'Out of Office / Delegate Approval',
     description: 'Delegate approval authority during your absence.',
     icon: CalendarDays,
-    gradient: 'from-cyan-600 to-blue-700',
+    gradient: 'from-cyan-500 to-blue-600',
     status: 'Core module',
     href: '/out-of-office',
   },
@@ -94,18 +94,18 @@ const modules = [
 
 function getStatusStyle(status: string) {
   if (status === 'Core module') {
-    return 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20';
+    return 'border-emerald-300/30 bg-emerald-400/10 text-emerald-100';
   }
 
   if (status === 'Planned') {
-    return 'bg-amber-50 text-amber-700 ring-1 ring-amber-600/20';
+    return 'border-amber-300/30 bg-amber-400/10 text-amber-100';
   }
 
   if (status === 'Administrator') {
-    return 'bg-violet-50 text-violet-700 ring-1 ring-violet-600/20';
+    return 'border-violet-300/30 bg-violet-400/10 text-violet-100';
   }
 
-  return 'bg-gray-50 text-gray-600 ring-1 ring-gray-500/20';
+  return 'border-white/20 bg-white/10 text-white/80';
 }
 
 async function logoutAction() {
@@ -117,10 +117,10 @@ async function logoutAction() {
 
 function DashboardLoading() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f4f7f5]">
+    <main className="flex min-h-screen items-center justify-center bg-[#071b14]">
       <div className="text-center">
-        <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-emerald-800 border-t-transparent" />
-        <p className="text-sm text-gray-500">
+        <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-emerald-500 border-t-transparent" />
+        <p className="text-sm text-emerald-100/60">
           Loading Welfare Dashboard...
         </p>
       </div>
@@ -172,7 +172,6 @@ async function DashboardContent() {
     hasPermission(session.role, PERMISSIONS.VIEW_DEPARTMENT_REPORTS);
 
   const visibleModules = modules.filter((module) => {
-    // Directors can access only these three dashboard modules.
     if (isDirector) {
       return [
         'Work Scheduling',
@@ -221,37 +220,58 @@ async function DashboardContent() {
   const initial = session.username?.[0]?.toUpperCase() ?? 'U';
 
   return (
-    <main className="min-h-screen bg-[#f4f7f5]">
-      <header className="sticky top-0 z-20 border-b border-gray-200/70 bg-white/80 backdrop-blur-md">
+    <main className="relative min-h-screen overflow-hidden bg-[#071b14] text-white selection:bg-emerald-400/30">
+
+      {/* Background atmosphere */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -left-40 -top-40 h-[500px] w-[500px] rounded-full bg-emerald-500/15 blur-[130px]" />
+        <div className="absolute -right-40 top-40 h-[550px] w-[550px] rounded-full bg-teal-400/10 blur-[150px]" />
+        <div className="absolute bottom-0 left-1/3 h-[400px] w-[400px] rounded-full bg-green-700/10 blur-[130px]" />
+
+        <div
+          className="absolute inset-0 opacity-[0.035]"
+          style={{
+            backgroundImage:
+              'radial-gradient(rgba(255,255,255,0.8) 1px, transparent 1px)',
+            backgroundSize: '24px 24px',
+          }}
+        />
+      </div>
+
+      {/* Navigation */}
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#071b14]/75 backdrop-blur-2xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-4 lg:px-8">
-          <div className="flex shrink-0 items-center gap-3">
-            <div className="relative flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#123d2b] to-[#1c5a40] text-white shadow-md shadow-emerald-900/10">
-              <HeartHandshake size={22} />
+
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-emerald-300 shadow-lg shadow-black/20 backdrop-blur-xl">
+              <HeartHandshake size={23} />
             </div>
 
             <div>
-              <h1 className="text-sm font-bold text-gray-900 sm:text-base">
+              <h1 className="text-sm font-bold tracking-wide text-white sm:text-base">
                 Kentalya Welfare
               </h1>
-              <p className="text-[11px] text-gray-500">
+              <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-emerald-200/50">
                 Management System
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
-            <LanguageSwitcher />
+            <div className="rounded-xl border border-white/10 bg-white/5 px-2 py-1.5 backdrop-blur-xl">
+              <LanguageSwitcher />
+            </div>
 
-            <div className="hidden items-center gap-2.5 rounded-full border border-gray-200 bg-white py-1.5 pl-1.5 pr-4 sm:flex">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-xs font-bold text-white">
+            <div className="hidden items-center gap-3 rounded-full border border-white/10 bg-white/[0.07] py-1.5 pl-1.5 pr-4 backdrop-blur-xl sm:flex">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-700 text-xs font-bold text-white shadow-lg">
                 {initial}
               </div>
 
               <div className="leading-tight">
-                <p className="text-xs font-semibold text-gray-900">
+                <p className="text-xs font-semibold text-white">
                   {session.username}
                 </p>
-                <p className="text-[10px] capitalize text-gray-500">
+                <p className="text-[10px] capitalize text-emerald-100/50">
                   {formattedRole}
                 </p>
               </div>
@@ -260,7 +280,7 @@ async function DashboardContent() {
             <form action={logoutAction}>
               <button
                 type="submit"
-                className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-gray-700 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.07] px-3.5 py-2.5 text-sm font-semibold text-white/80 backdrop-blur-xl transition hover:border-rose-300/30 hover:bg-rose-500/10 hover:text-rose-200"
               >
                 <LogOut size={16} />
                 <span className="hidden sm:inline">Sign Out</span>
@@ -270,211 +290,245 @@ async function DashboardContent() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-7xl px-5 py-8 lg:px-8">
-        <section className="relative mb-8 overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f3021] via-[#123d2b] to-[#0b2618] p-8 text-white shadow-xl shadow-emerald-900/10 sm:p-10">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 opacity-60"
-            style={{
-              backgroundImage:
-                'radial-gradient(rgba(255,255,255,0.16) 1px, transparent 1px)',
-              backgroundSize: '22px 22px',
-              maskImage:
-                'radial-gradient(ellipse at top right, black 20%, transparent 70%)',
-              WebkitMaskImage:
-                'radial-gradient(ellipse at top right, black 20%, transparent 70%)',
-            }}
-          />
+      <div className="relative z-10 mx-auto max-w-7xl px-5 py-8 lg:px-8">
 
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-emerald-400/20 blur-3xl"
-          />
+        {/* Hero */}
+        <section className="relative mb-8 overflow-hidden rounded-[2rem] border border-white/15 bg-gradient-to-br from-white/[0.13] via-white/[0.07] to-white/[0.03] p-7 shadow-2xl shadow-black/20 backdrop-blur-2xl sm:p-10">
 
-          <div className="relative flex flex-col justify-between gap-8 lg:flex-row lg:items-center">
+          <div className="pointer-events-none absolute -right-20 -top-24 h-80 w-80 rounded-full bg-emerald-400/20 blur-[90px]" />
+          <div className="pointer-events-none absolute -bottom-32 left-1/3 h-72 w-72 rounded-full bg-teal-400/10 blur-[90px]" />
+
+          <div className="relative flex flex-col justify-between gap-9 lg:flex-row lg:items-center">
+
             <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-widest text-emerald-100 backdrop-blur-sm">
-                <Sparkles size={12} />
+              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-300/25 bg-emerald-400/10 px-3.5 py-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-100 backdrop-blur-xl">
+                <Sparkles size={13} />
                 Welfare Management Portal
               </span>
 
-              <h2 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
-                Welcome back, {session.username}
+              <p className="mt-7 text-xs font-semibold uppercase tracking-[0.28em] text-emerald-200/60">
+                Your central operations workspace
+              </p>
+
+              <h2 className="mt-3 text-4xl font-semibold leading-tight tracking-tight text-white sm:text-5xl lg:text-6xl">
+                Welcome back,
+                <span className="mt-1 block font-serif font-normal italic text-emerald-300">
+                  {session.username}
+                </span>
               </h2>
 
-              <p className="mt-3 text-sm leading-6 text-emerald-100/80 sm:text-base">
+              <p className="mt-5 max-w-xl text-sm leading-7 text-emerald-50/65 sm:text-base">
                 Manage employee welfare activities, daily work reports,
                 equipment and workplace support from one central system.
               </p>
+
+              <div className="mt-7 flex flex-wrap items-center gap-3">
+                <div className="inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-400/10 px-4 py-2 text-xs font-medium text-emerald-100">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.8)]" />
+                  System operational
+                </div>
+
+                <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs text-white/60">
+                  <ShieldCheck size={14} />
+                  Secure workspace
+                </div>
+              </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:min-w-[280px]">
-              <div className="rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-200/70">
+            {/* Hero information panels */}
+            <div className="grid grid-cols-2 gap-3 lg:min-w-[290px]">
+              <div className="rounded-2xl border border-white/15 bg-white/[0.08] p-4 backdrop-blur-xl">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/50">
                   Signed in as
                 </p>
-                <p className="mt-1 text-sm font-bold capitalize">
+                <p className="mt-2 text-sm font-bold capitalize text-white">
                   {formattedRole}
                 </p>
               </div>
 
-              <div className="rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-200/70">
+              <div className="rounded-2xl border border-white/15 bg-white/[0.08] p-4 backdrop-blur-xl">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/50">
                   Account ID
                 </p>
-                <p className="mt-1 truncate text-sm font-bold">
+                <p className="mt-2 truncate text-sm font-bold text-white">
                   {session.userId}
                 </p>
               </div>
 
-              <div className="col-span-2 rounded-xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-200/70">
-                  System Status
-                </p>
+              <div className="col-span-2 rounded-2xl border border-emerald-300/20 bg-emerald-400/[0.08] p-4 backdrop-blur-xl">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/50">
+                      Platform status
+                    </p>
+                    <p className="mt-2 text-sm font-semibold text-emerald-50">
+                      All systems operational
+                    </p>
+                  </div>
 
-                <div className="mt-1.5 flex items-center gap-2">
-                  <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-                  </span>
-
-                  <p className="text-sm font-semibold text-emerald-50">
-                    All systems operational
-                  </p>
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-emerald-300/20 bg-emerald-300/10 text-emerald-300">
+                    <Activity size={21} />
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        <section className="mb-10 grid gap-4 sm:grid-cols-3">
-          <div className="flex items-center gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
-              <LayoutGrid size={20} />
+        {/* Statistics */}
+        <section className="mb-12 grid gap-4 sm:grid-cols-3">
+
+          <div className="group rounded-2xl border border-white/10 bg-white/[0.06] p-5 shadow-xl shadow-black/10 backdrop-blur-2xl transition hover:-translate-y-1 hover:bg-white/[0.09]">
+            <div className="flex items-center justify-between">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/10 text-white/80">
+                <LayoutGrid size={20} />
+              </div>
+              <span className="text-[10px] font-semibold uppercase tracking-widest text-white/30">
+                Overview
+              </span>
             </div>
-            <div>
-              <p className="text-2xl font-bold leading-none text-gray-900">
-                {totalModules}
-              </p>
-              <p className="mt-1 text-xs text-gray-500">Total modules</p>
-            </div>
+            <p className="mt-5 text-3xl font-bold tracking-tight text-white">
+              {totalModules}
+            </p>
+            <p className="mt-1 text-xs font-medium text-emerald-100/50">
+              Total accessible modules
+            </p>
           </div>
 
-          <div className="flex items-center gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-              <Activity size={20} />
+          <div className="group rounded-2xl border border-emerald-300/15 bg-emerald-400/[0.07] p-5 shadow-xl shadow-black/10 backdrop-blur-2xl transition hover:-translate-y-1 hover:bg-emerald-400/[0.11]">
+            <div className="flex items-center justify-between">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-emerald-300/20 bg-emerald-300/10 text-emerald-300">
+                <Activity size={20} />
+              </div>
+              <span className="text-[10px] font-semibold uppercase tracking-widest text-emerald-200/40">
+                Active
+              </span>
             </div>
-            <div>
-              <p className="text-2xl font-bold leading-none text-gray-900">
-                {liveModules}
-              </p>
-              <p className="mt-1 text-xs text-gray-500">Live now</p>
-            </div>
+            <p className="mt-5 text-3xl font-bold tracking-tight text-white">
+              {liveModules}
+            </p>
+            <p className="mt-1 text-xs font-medium text-emerald-100/50">
+              Live system modules
+            </p>
           </div>
 
-          <div className="flex items-center gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
-              <Clock3 size={20} />
+          <div className="group rounded-2xl border border-amber-300/15 bg-amber-400/[0.05] p-5 shadow-xl shadow-black/10 backdrop-blur-2xl transition hover:-translate-y-1 hover:bg-amber-400/[0.09]">
+            <div className="flex items-center justify-between">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-amber-300/20 bg-amber-300/10 text-amber-300">
+                <Clock3 size={20} />
+              </div>
+              <span className="text-[10px] font-semibold uppercase tracking-widest text-amber-200/40">
+                Planning
+              </span>
             </div>
-            <div>
-              <p className="text-2xl font-bold leading-none text-gray-900">
-                {plannedModules}
-              </p>
-              <p className="mt-1 text-xs text-gray-500">In planning</p>
-            </div>
+            <p className="mt-5 text-3xl font-bold tracking-tight text-white">
+              {plannedModules}
+            </p>
+            <p className="mt-1 text-xs font-medium text-emerald-100/50">
+              Modules in planning
+            </p>
           </div>
         </section>
 
-        <section className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        {/* Modules heading */}
+        <section className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <h2 className="text-xl font-bold tracking-tight text-gray-900">
-              System Modules
+            <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-emerald-300/60">
+              Explore your workspace
+            </p>
+
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-white">
+              System <span className="font-serif font-normal italic text-emerald-300">Modules</span>
             </h2>
-            <p className="mt-1 text-sm text-gray-500">
+
+            <p className="mt-2 text-sm text-emerald-50/45">
               Access the different areas of the Welfare Management System.
             </p>
           </div>
 
-          <div className="flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs text-gray-500 shadow-sm ring-1 ring-gray-200">
+          <div className="inline-flex items-center gap-2 self-start rounded-full border border-white/10 bg-white/[0.06] px-4 py-2 text-xs text-white/50 backdrop-blur-xl sm:self-auto">
             <Clock3 size={13} />
             Welfare operations portal
           </div>
         </section>
 
+        {/* Module cards */}
         <section className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {visibleModules.map((module) => {
             const Icon = module.icon;
 
-            const cardContent = (
-              <>
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0 bg-gradient-to-br from-emerald-50/0 to-emerald-50/0 transition-all duration-300 group-hover:from-emerald-50/60 group-hover:to-transparent"
-                />
+            return (
+              <Link
+                key={module.title}
+                href={module.href}
+                className="group relative overflow-hidden rounded-[1.6rem] border border-white/10 bg-white/[0.055] p-6 shadow-xl shadow-black/10 backdrop-blur-2xl transition-all duration-300 hover:-translate-y-1.5 hover:border-emerald-300/30 hover:bg-white/[0.09] hover:shadow-2xl hover:shadow-emerald-950/30"
+              >
+                <div className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-emerald-400/0 blur-3xl transition-all duration-500 group-hover:bg-emerald-400/15" />
 
-                <div className="relative flex items-start justify-between">
+                <div className="relative flex items-start justify-between gap-3">
                   <div
-                    className={`flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br ${module.gradient} text-white shadow-md shadow-gray-900/10`}
+                    className={`flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${module.gradient} text-white shadow-lg shadow-black/20 transition-transform duration-300 group-hover:scale-110`}
                   >
                     <Icon size={22} />
                   </div>
 
                   <div className="flex items-center gap-2">
                     <span
-                      className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide ${getStatusStyle(module.status)}`}
+                      className={`rounded-full border px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wider ${getStatusStyle(module.status)}`}
                     >
                       {module.status}
                     </span>
 
                     <ArrowUpRight
                       size={17}
-                      className="text-gray-300 transition-all duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-emerald-600"
+                      className="text-white/30 transition-all duration-300 group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:text-emerald-300"
                     />
                   </div>
                 </div>
 
-                <h3 className="relative mt-5 text-lg font-bold text-gray-900">
+                <h3 className="relative mt-6 text-lg font-semibold tracking-tight text-white">
                   {module.title}
                 </h3>
 
-                <p className="relative mt-2 min-h-12 text-sm leading-6 text-gray-500">
+                <p className="relative mt-2 min-h-12 text-sm leading-6 text-emerald-50/45 transition-colors group-hover:text-emerald-50/65">
                   {module.description}
                 </p>
 
-                <div className="relative mt-5 flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
-                  <CheckCircle2 size={14} />
-                  Open module
+                <div className="relative mt-6 flex items-center justify-between border-t border-white/10 pt-4">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
+                    <CheckCircle2 size={14} />
+                    Open module
+                  </div>
+
+                  <span className="text-[10px] font-medium uppercase tracking-widest text-white/20 transition-colors group-hover:text-emerald-200/60">
+                    Explore
+                  </span>
                 </div>
-              </>
-            );
-
-            const cardClassName =
-              'group relative block overflow-hidden rounded-2xl border border-gray-200 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-emerald-200 hover:shadow-xl hover:shadow-emerald-900/5';
-
-            return (
-              <Link
-                key={module.title}
-                href={module.href}
-                className={cardClassName}
-              >
-                {cardContent}
               </Link>
             );
           })}
         </section>
 
-        <footer className="mt-14 flex flex-col items-center justify-between gap-3 border-t border-gray-200 py-6 text-xs text-gray-400 sm:flex-row">
-          <div className="flex items-center gap-2">
-            <div className="flex h-6 w-6 items-center justify-center rounded-md bg-[#123d2b] text-white">
-              <HeartHandshake size={12} />
+        {/* Footer */}
+        <footer className="mt-16 flex flex-col items-center justify-between gap-4 border-t border-white/10 py-7 text-xs sm:flex-row">
+          <div className="flex items-center gap-3">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.08] text-emerald-300">
+              <HeartHandshake size={15} />
             </div>
 
-            <span className="font-medium text-gray-500">
-              Kentalya PLC · Welfare Management System
-            </span>
+            <div>
+              <p className="font-semibold tracking-wide text-white/65">
+                Kentalya PLC
+              </p>
+              <p className="text-[10px] text-white/30">
+                Welfare Management System
+              </p>
+            </div>
           </div>
 
-          <span>© {new Date().getFullYear()} All rights reserved.</span>
+          <span className="text-white/30">
+            © {new Date().getFullYear()} All rights reserved.
+          </span>
         </footer>
       </div>
     </main>

@@ -1,4 +1,4 @@
-
+﻿
 'use client';
 
 import { useState } from 'react';
@@ -144,7 +144,7 @@ export default function LoginPage() {
                   placeholder="Enter your username"
                   required
                   disabled={loading}
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3.5 pl-12 pr-4 text-sm text-gray-900 outline-none transition focus:border-emerald-700 focus:bg-white focus:ring-4 focus:ring-emerald-700/10 disabled:opacity-60"
+                  className="w-full rounded-xl border border-gray-200 bg-white py-3.5 pl-12 pr-4 text-sm !text-black placeholder:text-gray-400 outline-none transition focus:border-emerald-700 focus:bg-white focus:ring-4 focus:ring-emerald-700/10 disabled:opacity-60"
                 />
               </div>
             </div>
@@ -173,7 +173,7 @@ export default function LoginPage() {
                   placeholder="Enter your password"
                   required
                   disabled={loading}
-                  className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3.5 pl-12 pr-12 text-sm text-gray-900 outline-none transition focus:border-emerald-700 focus:bg-white focus:ring-4 focus:ring-emerald-700/10 disabled:opacity-60"
+                  className="w-full rounded-xl border border-gray-200 bg-white py-3.5 pl-12 pr-12 text-sm !text-black placeholder:text-gray-400 outline-none transition focus:border-emerald-700 focus:bg-white focus:ring-4 focus:ring-emerald-700/10 disabled:opacity-60"
                 />
 
                 <button
@@ -211,7 +211,7 @@ export default function LoginPage() {
           </form>
 
           <p className="mt-10 text-center text-xs leading-5 text-gray-400">
-            Kentalya PLC · Welfare Management System
+            Kentalya PLC Â· Welfare Management System
             <br />
             Authorised personnel only
           </p>
@@ -220,3 +220,4 @@ export default function LoginPage() {
     </main>
   );
 }
+

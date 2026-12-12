@@ -1,4 +1,4 @@
-
+﻿
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -66,11 +66,11 @@ type Props = {
 
 const statusStyles: Record<string, string> = {
   planned: 'bg-slate-100 text-slate-700',
-  assigned: 'bg-blue-50 text-blue-700',
+  assigned: 'bg-blue-400/10 text-blue-300',
   in_progress: 'bg-amber-50 text-amber-700',
-  completed: 'bg-emerald-50 text-emerald-700',
-  not_completed: 'bg-rose-50 text-rose-700',
-  cancelled: 'bg-gray-100 text-gray-600',
+  completed: 'bg-emerald-400/10 text-emerald-300',
+  not_completed: 'bg-rose-400/10 text-rose-300',
+  cancelled: 'bg-white/10 text-white/70',
 };
 
 function getToday() {
@@ -324,19 +324,19 @@ export default function WorkSchedulesClient({
   const formattedRole = role.replaceAll('_', ' ');
 
   return (
-    <main className="min-h-screen bg-[#f4f7f5]">
-      <header className="sticky top-0 z-20 border-b border-gray-200 bg-white/90 backdrop-blur-md">
+    <main className="relative min-h-screen overflow-hidden bg-[#071b14] text-white">
+      <header className="sticky top-0 z-20 border-b border-white/10 bg-[#071b14]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-4 lg:px-8">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#123d2b] to-[#1c5a40] text-white shadow-md">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white shadow-md">
               <CalendarDays size={22} />
             </div>
 
             <div>
-              <h1 className="text-sm font-bold text-gray-900 sm:text-base">
+              <h1 className="text-sm font-bold text-white sm:text-base">
                 Work Scheduling
               </h1>
-              <p className="text-[11px] text-gray-500">
+              <p className="text-[11px] text-white/55">
                 Kentalya Welfare Management System
               </p>
             </div>
@@ -344,17 +344,17 @@ export default function WorkSchedulesClient({
 
           <div className="flex items-center gap-2">
             <div className="hidden text-right sm:block">
-              <p className="text-xs font-semibold text-gray-900">
+              <p className="text-xs font-semibold text-white">
                 {username}
               </p>
-              <p className="text-[10px] capitalize text-gray-500">
+              <p className="text-[10px] capitalize text-white/55">
                 {formattedRole}
               </p>
             </div>
 
             <Link
               href="/dashboard"
-              className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
+              className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.045] px-3 py-2.5 text-sm font-semibold text-white/80 transition hover:bg-white/[0.04]"
             >
               <ArrowLeft size={16} />
               <span className="hidden sm:inline">Dashboard</span>
@@ -364,7 +364,7 @@ export default function WorkSchedulesClient({
       </header>
 
       <div className="mx-auto max-w-7xl px-5 py-8 lg:px-8">
-        <section className="relative mb-8 overflow-hidden rounded-3xl bg-gradient-to-br from-[#0f3021] via-[#123d2b] to-[#0b2618] p-7 text-white shadow-xl sm:p-9">
+        <section className="relative mb-8 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#153d2d] via-[#102f24] to-[#091d15] p-7 text-white shadow-xl sm:p-9">
           <div
             aria-hidden
             className="pointer-events-none absolute -right-12 -top-16 h-64 w-64 rounded-full bg-emerald-400/20 blur-3xl"
@@ -396,7 +396,7 @@ export default function WorkSchedulesClient({
                   resetForm();
                   setShowForm(true);
                 }}
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#123d2b] shadow-lg transition hover:bg-emerald-50"
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white/[0.045] px-5 py-3 text-sm font-bold text-[#123d2b] shadow-lg transition hover:bg-emerald-400/10"
               >
                 <Plus size={18} />
                 Create New Schedule
@@ -406,7 +406,7 @@ export default function WorkSchedulesClient({
         </section>
 
         {error && (
-          <div className="mb-5 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+          <div className="mb-5 flex items-start gap-3 rounded-xl border border-rose-400/20 bg-rose-400/10 p-4 text-sm text-rose-300">
             <AlertCircle size={18} className="mt-0.5 shrink-0" />
             <p className="flex-1">{error}</p>
             <button
@@ -420,56 +420,56 @@ export default function WorkSchedulesClient({
         )}
 
         {success && (
-          <div className="mb-5 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+          <div className="mb-5 flex items-center gap-3 rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-4 text-sm text-emerald-200">
             <CheckCircle2 size={18} />
             {success}
           </div>
         )}
 
         <section className="mb-8 grid gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-5 shadow-xl shadow-black/10 backdrop-blur-xl">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs font-medium text-gray-500">
+                <p className="text-xs font-medium text-white/55">
                   Total schedules
                 </p>
-                <p className="mt-2 text-3xl font-bold text-gray-900">
+                <p className="mt-2 text-3xl font-bold text-white">
                   {schedules.length}
                 </p>
               </div>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-400/10 text-blue-300">
                 <CalendarDays size={21} />
               </div>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-5 shadow-xl shadow-black/10 backdrop-blur-xl">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs font-medium text-gray-500">
+                <p className="text-xs font-medium text-white/55">
                   Employee assignments
                 </p>
-                <p className="mt-2 text-3xl font-bold text-gray-900">
+                <p className="mt-2 text-3xl font-bold text-white">
                   {totalAssignments}
                 </p>
               </div>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-50 text-violet-700">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-400/10 text-violet-300">
                 <Users size={21} />
               </div>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-5 shadow-xl shadow-black/10 backdrop-blur-xl">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs font-medium text-gray-500">
+                <p className="text-xs font-medium text-white/55">
                   Completed assignments
                 </p>
-                <p className="mt-2 text-3xl font-bold text-gray-900">
+                <p className="mt-2 text-3xl font-bold text-white">
                   {completedAssignments}
                 </p>
               </div>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-300">
                 <CheckCircle2 size={21} />
               </div>
             </div>
@@ -478,10 +478,10 @@ export default function WorkSchedulesClient({
 
         <section className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <h2 className="text-xl font-bold text-gray-900">
+            <h2 className="text-xl font-bold text-white">
               Schedule Register
             </h2>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-white/55">
               View tasks and the employees assigned to each task.
             </p>
           </div>
@@ -490,62 +490,62 @@ export default function WorkSchedulesClient({
             type="button"
             onClick={() => void loadData()}
             disabled={loading}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.045] px-4 py-2.5 text-sm font-semibold text-white/80 shadow-sm hover:bg-white/[0.04] disabled:opacity-50"
           >
             <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
             Refresh
           </button>
         </section>
 
-        <section className="mb-5 grid gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:grid-cols-2">
+        <section className="mb-5 grid gap-3 rounded-2xl border border-white/10 bg-white/[0.045] p-4 shadow-sm sm:grid-cols-2">
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-gray-600">
+            <label className="mb-1.5 block text-xs font-semibold text-white/70">
               Filter by date
             </label>
             <input
               type="date"
               value={selectedDate}
               onChange={(event) => setSelectedDate(event.target.value)}
-              className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-800 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+              className="w-full rounded-lg border border-white/10 bg-[#0b2119] px-3 py-2.5 text-sm text-white placeholder:text-white/35 text-white/85 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20"
             />
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-gray-600">
+            <label className="mb-1.5 block text-xs font-semibold text-white/70">
               Search schedules
             </label>
             <div className="relative">
               <Search
                 size={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40"
               />
               <input
                 type="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search task, employee or section..."
-                className="w-full rounded-lg border border-gray-200 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                className="w-full rounded-lg border border-white/10 bg-[#0b2119] py-2.5 pl-9 pr-3 text-sm text-white placeholder:text-white/35 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20"
               />
             </div>
           </div>
         </section>
 
         {loading ? (
-          <div className="rounded-2xl border border-gray-200 bg-white py-16 text-center shadow-sm">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.045] py-16 text-center shadow-sm">
             <div className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-4 border-emerald-800 border-t-transparent" />
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-white/55">
               Loading work schedules...
             </p>
           </div>
         ) : filteredSchedules.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-gray-300 bg-white px-5 py-16 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
+          <div className="rounded-2xl border border-dashed border-white/20 bg-white/[0.045] px-5 py-16 text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-400/10 text-emerald-300">
               <ClipboardList size={26} />
             </div>
-            <h3 className="mt-4 text-base font-bold text-gray-900">
+            <h3 className="mt-4 text-base font-bold text-white">
               No schedules found
             </h3>
-            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-gray-500">
+            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-white/55">
               There are no work schedules matching the selected date or
               search. Create a new schedule or change your filters.
             </p>
@@ -556,7 +556,7 @@ export default function WorkSchedulesClient({
                   resetForm();
                   setShowForm(true);
                 }}
-                className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#123d2b] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1c5a40]"
+                className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#102f24] px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
               >
                 <Plus size={16} />
                 Create Schedule
@@ -568,34 +568,34 @@ export default function WorkSchedulesClient({
             {filteredSchedules.map((schedule) => (
               <article
                 key={schedule.id}
-                className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm"
+                className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.045] shadow-xl shadow-black/10 backdrop-blur-xl"
               >
-                <div className="flex flex-col justify-between gap-4 border-b border-gray-100 p-5 sm:flex-row sm:items-start">
+                <div className="flex flex-col justify-between gap-4 border-b border-white/10 p-5 sm:flex-row sm:items-start">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-800">
+                      <span className="rounded-md bg-emerald-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-200">
                         {schedule.scheduleNumber}
                       </span>
                       <span
                         className={`rounded-full px-2.5 py-1 text-[10px] font-semibold capitalize ${
                           statusStyles[schedule.status] ||
-                          'bg-gray-100 text-gray-700'
+                          'bg-white/10 text-white/80'
                         }`}
                       >
                         {formatStatus(schedule.status)}
                       </span>
                     </div>
 
-                    <h3 className="mt-3 text-lg font-bold text-gray-900">
+                    <h3 className="mt-3 text-lg font-bold text-white">
                       {schedule.taskTitle}
                     </h3>
 
-                    <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-gray-600">
+                    <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-white/70">
                       {schedule.taskDescription}
                     </p>
                   </div>
 
-                  <div className="shrink-0 space-y-2 text-xs text-gray-500 sm:text-right">
+                  <div className="shrink-0 space-y-2 text-xs text-white/55 sm:text-right">
                     <p className="flex items-center gap-2 sm:justify-end">
                       <CalendarDays size={14} />
                       {formatDate(schedule.scheduleDate)}
@@ -604,7 +604,7 @@ export default function WorkSchedulesClient({
                     {(schedule.startTime || schedule.endTime) && (
                       <p className="flex items-center gap-2 sm:justify-end">
                         <Clock3 size={14} />
-                        {schedule.startTime || '--:--'} –{' '}
+                        {schedule.startTime || '--:--'} â€“{' '}
                         {schedule.endTime || '--:--'}
                       </p>
                     )}
@@ -617,7 +617,7 @@ export default function WorkSchedulesClient({
                     )}
 
                     {schedule.section && (
-                      <p className="font-semibold text-gray-600">
+                      <p className="font-semibold text-white/70">
                         Section: {schedule.section}
                       </p>
                     )}
@@ -625,11 +625,11 @@ export default function WorkSchedulesClient({
                 </div>
 
                 {schedule.instructions && (
-                  <div className="border-b border-gray-100 bg-amber-50/50 px-5 py-3">
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-amber-800">
+                  <div className="border-b border-white/10 bg-amber-400/[0.07] px-5 py-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-amber-200">
                       Instructions
                     </p>
-                    <p className="mt-1 whitespace-pre-wrap text-sm text-gray-700">
+                    <p className="mt-1 whitespace-pre-wrap text-sm text-white/80">
                       {schedule.instructions}
                     </p>
                   </div>
@@ -637,17 +637,17 @@ export default function WorkSchedulesClient({
 
                 <div className="p-5">
                   <div className="mb-3 flex items-center justify-between gap-3">
-                    <h4 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-gray-700">
+                    <h4 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-white/80">
                       <Users size={15} />
                       Assigned employees
                     </h4>
-                    <span className="rounded-full bg-gray-100 px-2.5 py-1 text-[10px] font-semibold text-gray-600">
+                    <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-white/70">
                       {schedule.assignments.length} assigned
                     </span>
                   </div>
 
                   {schedule.assignments.length === 0 ? (
-                    <p className="text-sm text-gray-500">
+                    <p className="text-sm text-white/55">
                       No employee assignments are available.
                     </p>
                   ) : (
@@ -655,23 +655,23 @@ export default function WorkSchedulesClient({
                       {schedule.assignments.map((assignment) => (
                         <div
                           key={assignment.id}
-                          className="flex items-start justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3"
+                          className="flex items-start justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.055] p-3 backdrop-blur-md"
                         >
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-gray-900">
+                            <p className="truncate text-sm font-semibold text-white">
                               {assignment.employee.fullName}
                             </p>
-                            <p className="mt-0.5 text-[11px] text-gray-500">
+                            <p className="mt-0.5 text-[11px] text-white/55">
                               {assignment.employee.employeeNumber}
                             </p>
                             {assignment.employee.designation && (
-                              <p className="mt-1 truncate text-[11px] text-gray-500">
+                              <p className="mt-1 truncate text-[11px] text-white/55">
                                 {assignment.employee.designation}
                               </p>
                             )}
                             {assignment.employeeRemarks && (
-                              <p className="mt-2 text-xs italic text-gray-600">
-                                “{assignment.employeeRemarks}”
+                              <p className="mt-2 text-xs italic text-white/70">
+                                â€œ{assignment.employeeRemarks}â€
                               </p>
                             )}
                           </div>
@@ -679,7 +679,7 @@ export default function WorkSchedulesClient({
                           <span
                             className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-bold capitalize ${
                               statusStyles[assignment.status] ||
-                              'bg-gray-100 text-gray-700'
+                              'bg-white/10 text-white/80'
                             }`}
                           >
                             {formatStatus(assignment.status)}
@@ -694,15 +694,15 @@ export default function WorkSchedulesClient({
           </div>
         )}
 
-        <footer className="mt-12 border-t border-gray-200 py-6 text-center text-xs text-gray-400">
-          Kentalya PLC · Welfare Management System
+        <footer className="mt-12 border-t border-white/10 py-6 text-center text-xs text-white/40">
+          Kentalya PLC Â· Welfare Management System
         </footer>
       </div>
 
       {showForm && canCreateSchedules && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-gray-950/50 p-3 backdrop-blur-sm sm:p-6">
-          <div className="mx-auto my-4 max-w-3xl overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between bg-[#123d2b] px-5 py-4 text-white sm:px-7">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/75 p-3 backdrop-blur-sm sm:p-6">
+          <div className="mx-auto my-4 max-w-3xl overflow-hidden rounded-2xl border border-white/10 bg-[#10251e] shadow-2xl shadow-black/40">
+            <div className="flex items-center justify-between bg-[#102f24] px-5 py-4 text-white sm:px-7">
               <div>
                 <h2 className="text-lg font-bold">
                   Create Work Schedule
@@ -715,7 +715,7 @@ export default function WorkSchedulesClient({
               <button
                 type="button"
                 onClick={() => setShowForm(false)}
-                className="rounded-lg p-2 text-white/80 hover:bg-white/10 hover:text-white"
+                className="rounded-lg p-2 text-white/80 hover:bg-white/[0.045]/10 hover:text-white"
                 aria-label="Close form"
               >
                 <X size={20} />
@@ -725,7 +725,7 @@ export default function WorkSchedulesClient({
             <form onSubmit={createSchedule} className="space-y-5 p-5 sm:p-7">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+                  <label className="mb-1.5 block text-xs font-semibold text-white/80">
                     Schedule date *
                   </label>
                   <input
@@ -733,25 +733,25 @@ export default function WorkSchedulesClient({
                     required
                     value={scheduleDate}
                     onChange={(event) => setScheduleDate(event.target.value)}
-                    className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                    className="w-full rounded-lg border border-white/10 bg-[#0b2119] px-3 py-2.5 text-sm text-white placeholder:text-white/35 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+                  <label className="mb-1.5 block text-xs font-semibold text-white/80">
                     Section
                   </label>
                   <input
                     value={section}
                     onChange={(event) => setSection(event.target.value)}
                     placeholder="e.g. K1 Farm, K2 Farm"
-                    className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                    className="w-full rounded-lg border border-white/10 bg-[#0b2119] px-3 py-2.5 text-sm text-white placeholder:text-white/35 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+                <label className="mb-1.5 block text-xs font-semibold text-white/80">
                   Task title *
                 </label>
                 <input
@@ -760,12 +760,12 @@ export default function WorkSchedulesClient({
                   value={taskTitle}
                   onChange={(event) => setTaskTitle(event.target.value)}
                   placeholder="Enter the work task title"
-                  className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                  className="w-full rounded-lg border border-white/10 bg-[#0b2119] px-3 py-2.5 text-sm text-white placeholder:text-white/35 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20"
                 />
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+                <label className="mb-1.5 block text-xs font-semibold text-white/80">
                   Task description *
                 </label>
                 <textarea
@@ -776,50 +776,50 @@ export default function WorkSchedulesClient({
                     setTaskDescription(event.target.value)
                   }
                   placeholder="Describe the work to be performed..."
-                  className="w-full resize-y rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                  className="w-full resize-y rounded-lg border border-white/10 bg-[#0b2119] px-3 py-2.5 text-sm text-white placeholder:text-white/35 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20"
                 />
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+                <label className="mb-1.5 block text-xs font-semibold text-white/80">
                   Work location
                 </label>
                 <input
                   value={location}
                   onChange={(event) => setLocation(event.target.value)}
                   placeholder="Enter work location"
-                  className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                  className="w-full rounded-lg border border-white/10 bg-[#0b2119] px-3 py-2.5 text-sm text-white placeholder:text-white/35 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20"
                 />
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+                  <label className="mb-1.5 block text-xs font-semibold text-white/80">
                     Start time
                   </label>
                   <input
                     type="time"
                     value={startTime}
                     onChange={(event) => setStartTime(event.target.value)}
-                    className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                    className="w-full rounded-lg border border-white/10 bg-[#0b2119] px-3 py-2.5 text-sm text-white placeholder:text-white/35 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+                  <label className="mb-1.5 block text-xs font-semibold text-white/80">
                     End time
                   </label>
                   <input
                     type="time"
                     value={endTime}
                     onChange={(event) => setEndTime(event.target.value)}
-                    className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                    className="w-full rounded-lg border border-white/10 bg-[#0b2119] px-3 py-2.5 text-sm text-white placeholder:text-white/35 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+                <label className="mb-1.5 block text-xs font-semibold text-white/80">
                   Special instructions
                 </label>
                 <textarea
@@ -827,22 +827,22 @@ export default function WorkSchedulesClient({
                   value={instructions}
                   onChange={(event) => setInstructions(event.target.value)}
                   placeholder="Additional instructions for assigned employees..."
-                  className="w-full resize-y rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                  className="w-full resize-y rounded-lg border border-white/10 bg-[#0b2119] px-3 py-2.5 text-sm text-white placeholder:text-white/35 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20"
                 />
               </div>
 
-              <div className="rounded-xl border border-gray-200 p-4">
+              <div className="rounded-xl border border-white/10 bg-white/[0.035] p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-bold text-gray-900">
+                    <h3 className="text-sm font-bold text-white">
                       Assign employees *
                     </h3>
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-white/55">
                       Select one or more active Welfare employees.
                     </p>
                   </div>
 
-                  <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">
+                  <span className="rounded-full bg-emerald-400/10 px-3 py-1 text-xs font-bold text-emerald-200">
                     {selectedEmployeeIds.length} selected
                   </span>
                 </div>
@@ -850,7 +850,7 @@ export default function WorkSchedulesClient({
                 <div className="relative mb-3">
                   <Search
                     size={15}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40"
                   />
                   <input
                     type="search"
@@ -859,42 +859,42 @@ export default function WorkSchedulesClient({
                       setEmployeeSearch(event.target.value)
                     }
                     placeholder="Search employees by name or P/No..."
-                    className="w-full rounded-lg border border-gray-200 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-emerald-600"
+                    className="w-full rounded-lg border border-white/10 bg-[#0b2119] py-2.5 pl-9 pr-3 text-sm text-white placeholder:text-white/35 outline-none focus:border-emerald-400"
                   />
                 </div>
 
-                <div className="max-h-64 space-y-1 overflow-y-auto rounded-lg border border-gray-100 p-2">
+                <div className="max-h-64 space-y-1 overflow-y-auto rounded-lg border border-white/10 bg-[#0b2119]/70 p-2">
                   {filteredEmployees.length === 0 ? (
-                    <p className="p-4 text-center text-sm text-gray-500">
+                    <p className="p-4 text-center text-sm text-white/55">
                       No active employees found.
                     </p>
                   ) : (
                     filteredEmployees.map((employee) => (
                       <label
                         key={employee.id}
-                        className="flex cursor-pointer items-center gap-3 rounded-lg p-3 transition hover:bg-emerald-50"
+                        className="flex cursor-pointer items-center gap-3 rounded-lg p-3 transition hover:bg-emerald-400/10"
                       >
                         <input
                           type="checkbox"
                           checked={selectedEmployeeIds.includes(employee.id)}
                           onChange={() => toggleEmployee(employee.id)}
-                          className="h-4 w-4 rounded border-gray-300 accent-emerald-700"
+                          className="h-4 w-4 rounded border-white/20 accent-emerald-400"
                         />
 
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-semibold text-gray-800">
+                          <p className="truncate text-sm font-semibold text-white/85">
                             {employee.fullName}
                           </p>
-                          <p className="mt-0.5 text-[11px] text-gray-500">
+                          <p className="mt-0.5 text-[11px] text-white/55">
                             {employee.employeeNumber}
                             {employee.designation
-                              ? ` · ${employee.designation}`
+                              ? ` Â· ${employee.designation}`
                               : ''}
                           </p>
                         </div>
 
                         {employee.section && (
-                          <span className="hidden rounded-md bg-gray-100 px-2 py-1 text-[10px] text-gray-600 sm:inline">
+                          <span className="hidden rounded-md bg-white/10 px-2 py-1 text-[10px] text-white/70 sm:inline">
                             {employee.section}
                           </span>
                         )}
@@ -907,7 +907,7 @@ export default function WorkSchedulesClient({
                   <button
                     type="button"
                     onClick={() => setSelectedEmployeeIds([])}
-                    className="mt-2 text-xs font-semibold text-rose-600 hover:text-rose-700"
+                    className="mt-2 text-xs font-semibold text-rose-300 hover:text-rose-300"
                   >
                     Clear employee selection
                   </button>
@@ -915,17 +915,17 @@ export default function WorkSchedulesClient({
               </div>
 
               {error && (
-                <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+                <div className="rounded-lg border border-rose-400/20 bg-rose-400/10 p-3 text-sm text-rose-300">
                   {error}
                 </div>
               )}
 
-              <div className="flex flex-col-reverse gap-3 border-t border-gray-100 pt-5 sm:flex-row sm:justify-end">
+              <div className="flex flex-col-reverse gap-3 border-t border-white/10 pt-5 sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   onClick={() => setShowForm(false)}
                   disabled={saving}
-                  className="rounded-lg border border-gray-200 px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                  className="rounded-lg border border-white/10 px-5 py-2.5 text-sm font-semibold text-white/80 hover:bg-white/[0.04] disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -933,7 +933,7 @@ export default function WorkSchedulesClient({
                 <button
                   type="submit"
                   disabled={saving || employees.length === 0}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#123d2b] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#1c5a40] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#102f24] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {saving ? (
                     <>
@@ -952,6 +952,82 @@ export default function WorkSchedulesClient({
           </div>
         </div>
       )}
+      <style jsx global>{`
+        input:not([type="checkbox"]),
+        textarea,
+        select {
+          color: #ffffff !important;
+          background-color: #0b2119 !important;
+          caret-color: #34d399;
+          color-scheme: dark;
+        }
+
+        input::placeholder,
+        textarea::placeholder {
+          color: rgba(255, 255, 255, 0.48) !important;
+          opacity: 1;
+        }
+
+        input[type="date"],
+        input[type="time"] {
+          color: #ffffff !important;
+          color-scheme: dark;
+        }
+
+        input:focus,
+        textarea:focus,
+        select:focus {
+          border-color: #34d399 !important;
+          outline: none;
+          box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.15);
+        }
+
+        select option {
+          background: #10251e;
+          color: #ffffff;
+        }
+      `}</style>
+      <style jsx global>{`
+        .work-schedule-form input,
+        .work-schedule-form textarea,
+        .work-schedule-form select,
+        input,
+        textarea,
+        select {
+          color: #ffffff !important;
+          -webkit-text-fill-color: #ffffff !important;
+          caret-color: #ffffff !important;
+          color-scheme: dark !important;
+        }
+
+        input::placeholder,
+        textarea::placeholder {
+          color: #aab8b1 !important;
+          -webkit-text-fill-color: #aab8b1 !important;
+          opacity: 1 !important;
+        }
+
+        input:-webkit-autofill,
+        input:-webkit-autofill:hover,
+        input:-webkit-autofill:focus,
+        textarea:-webkit-autofill {
+          -webkit-text-fill-color: #ffffff !important;
+          transition: background-color 9999s ease-in-out 0s;
+        }
+
+        input[type="date"]::-webkit-calendar-picker-indicator,
+        input[type="time"]::-webkit-calendar-picker-indicator {
+          filter: invert(1);
+        }
+
+        select option {
+          color: #ffffff !important;
+          background: #10251e !important;
+        }
+      `}</style>
     </main>
   );
 }
+
+
+

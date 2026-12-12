@@ -1,4 +1,4 @@
-
+﻿
 import { NextResponse } from 'next/server';
 import { asc, eq, inArray } from 'drizzle-orm';
 
@@ -98,10 +98,9 @@ export async function GET() {
       success: true,
       employees: records,
       canDelete: session.role === ROLES.SYSTEM_ADMIN,
-      canEdit: [
-        ROLES.SYSTEM_ADMIN,
-        ROLES.HEAD_OF_DEPARTMENT,
-      ].includes(session.role),
+      canEdit:
+        session.role === ROLES.SYSTEM_ADMIN ||
+        session.role === ROLES.HEAD_OF_DEPARTMENT,
       canManageStatus: session.role === ROLES.SYSTEM_ADMIN,
     });
   } catch (error) {
@@ -570,3 +569,4 @@ export async function DELETE(request: Request) {
     );
   }
 }
+

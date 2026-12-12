@@ -1,4 +1,4 @@
-
+﻿
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
@@ -250,7 +250,7 @@ function formatDateTime(value: string | Date | null | undefined) {
 function StatusBadge({ value }: { value: string | null | undefined }) {
   if (!value) {
     return (
-      <span className="inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-gray-500">
+      <span className="inline-flex rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/50">
         Not recorded
       </span>
     );
@@ -258,13 +258,13 @@ function StatusBadge({ value }: { value: string | null | undefined }) {
 
   const normalized = value.toLowerCase();
 
-  let color = 'bg-gray-100 text-gray-700';
+  let color = 'bg-white/10 text-white/75';
 
   if (
     normalized === 'completed' ||
     normalized === 'hod_approved'
   ) {
-    color = 'bg-emerald-100 text-emerald-800';
+    color = 'bg-emerald-100 text-emerald-200';
   } else if (
     normalized === 'submitted' ||
     normalized === 'supervisor_approved' ||
@@ -305,16 +305,16 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-      <div className="flex items-start gap-3 border-b border-gray-100 px-5 py-4">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+    <section className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.045] backdrop-blur-xl shadow-sm">
+      <div className="flex items-start gap-3 border-b border-white/10 px-5 py-4">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-300">
           <Icon size={19} />
         </div>
 
         <div>
-          <h3 className="font-bold text-gray-900">{title}</h3>
+          <h3 className="font-bold text-white">{title}</h3>
           {description && (
-            <p className="mt-1 text-xs text-gray-500">{description}</p>
+            <p className="mt-1 text-xs text-white/50">{description}</p>
           )}
         </div>
       </div>
@@ -335,7 +335,7 @@ function BarChart({
 
   if (items.length === 0) {
     return (
-      <div className="flex min-h-36 items-center justify-center text-sm text-gray-400">
+      <div className="flex min-h-36 items-center justify-center text-sm text-white/40">
         {emptyMessage}
       </div>
     );
@@ -346,17 +346,17 @@ function BarChart({
       {items.map((item) => (
         <div key={item.name}>
           <div className="mb-1.5 flex items-center justify-between gap-3 text-xs">
-            <span className="truncate font-medium text-gray-600">
+            <span className="truncate font-medium text-white/65">
               {formatLabel(item.name)}
             </span>
-            <span className="font-bold tabular-nums text-gray-900">
+            <span className="font-bold tabular-nums text-white">
               {formatNumber(item.value)}
             </span>
           </div>
 
-          <div className="h-3 overflow-hidden rounded-full bg-gray-100">
+          <div className="h-3 overflow-hidden rounded-full bg-white/10">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-teal-400 transition-all duration-500"
+              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-300 transition-all duration-500"
               style={{
                 width: `${Math.max((item.value / maximum) * 100, item.value > 0 ? 2 : 0)}%`,
               }}
@@ -371,7 +371,7 @@ function BarChart({
 function DailyActivityChart({ items }: { items: CountItem[] }) {
   if (items.length === 0) {
     return (
-      <div className="flex min-h-48 items-center justify-center text-sm text-gray-400">
+      <div className="flex min-h-48 items-center justify-center text-sm text-white/40">
         No job-card activity recorded for this period.
       </div>
     );
@@ -382,7 +382,7 @@ function DailyActivityChart({ items }: { items: CountItem[] }) {
 
   return (
     <div className="overflow-x-auto">
-      <div className="flex h-52 min-w-full items-end gap-2 border-b border-gray-200 pb-2">
+      <div className="flex h-52 min-w-full items-end gap-2 border-b border-white/10 pb-2">
         {displayedItems.map((item) => {
           const height = Math.max(
             (item.value / maximum) * 100,
@@ -395,7 +395,7 @@ function DailyActivityChart({ items }: { items: CountItem[] }) {
               className="group flex min-w-0 flex-1 flex-col items-center justify-end gap-2"
               title={`${item.name}: ${item.value} job cards`}
             >
-              <span className="text-[10px] font-semibold text-gray-500 opacity-0 transition group-hover:opacity-100">
+              <span className="text-[10px] font-semibold text-white/50 opacity-0 transition group-hover:opacity-100">
                 {item.value}
               </span>
 
@@ -407,7 +407,7 @@ function DailyActivityChart({ items }: { items: CountItem[] }) {
                 }}
               />
 
-              <span className="text-[9px] text-gray-400">
+              <span className="text-[9px] text-white/40">
                 {item.name.slice(8)}
               </span>
             </div>
@@ -415,7 +415,7 @@ function DailyActivityChart({ items }: { items: CountItem[] }) {
         })}
       </div>
 
-      <p className="mt-3 text-center text-[10px] text-gray-400">
+      <p className="mt-3 text-center text-[10px] text-white/40">
         Daily job-card activity - Hover over bars to see values
       </p>
     </div>
@@ -436,7 +436,7 @@ function KpiCard({
   tone: 'green' | 'blue' | 'orange' | 'red' | 'purple' | 'slate';
 }) {
   const tones = {
-    green: 'bg-emerald-50 text-emerald-700',
+    green: 'bg-emerald-400/10 text-emerald-300',
     blue: 'bg-blue-50 text-blue-700',
     orange: 'bg-orange-50 text-orange-700',
     red: 'bg-rose-50 text-rose-700',
@@ -445,9 +445,9 @@ function KpiCard({
   };
 
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+    <div className="rounded-2xl border border-white/10 bg-white/[0.045] backdrop-blur-xl p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+        <p className="text-xs font-semibold uppercase tracking-wide text-white/50">
           {title}
         </p>
 
@@ -456,11 +456,11 @@ function KpiCard({
         </div>
       </div>
 
-      <p className="mt-4 text-3xl font-bold tracking-tight text-gray-900">
+      <p className="mt-4 text-3xl font-bold tracking-tight text-white">
         {value}
       </p>
 
-      <p className="mt-1 text-xs text-gray-400">{subtitle}</p>
+      <p className="mt-1 text-xs text-white/40">{subtitle}</p>
     </div>
   );
 }
@@ -475,8 +475,8 @@ function ApprovalTimeline({
   const actionColors: Record<string, string> = {
     submitted: 'bg-blue-100 text-blue-700',
     resubmitted: 'bg-blue-100 text-blue-700',
-    supervisor_approved: 'bg-emerald-100 text-emerald-700',
-    senior_supervisor_approved: 'bg-emerald-100 text-emerald-700',
+    supervisor_approved: 'bg-emerald-100 text-emerald-300',
+    senior_supervisor_approved: 'bg-emerald-100 text-emerald-300',
     hod_approved: 'bg-green-100 text-green-800',
     returned_for_correction: 'bg-orange-100 text-orange-800',
     rejected: 'bg-rose-100 text-rose-800',
@@ -491,37 +491,37 @@ function ApprovalTimeline({
           <div className="space-y-5">
             {history.map((item) => (
               <div key={item.id} className="relative flex gap-4">
-                <div className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-4 border-white bg-emerald-100 text-emerald-700 shadow-sm">
+                <div className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-4 border-white bg-emerald-100 text-emerald-300 shadow-sm">
                   <CheckCircle2 size={15} />
                 </div>
 
-                <div className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-white p-4">
+                <div className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.045] backdrop-blur-xl p-4">
                   <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
                     <div>
-                      <p className="font-bold text-gray-900">
+                      <p className="font-bold text-white">
                         {formatLabel(item.action)}
                       </p>
-                      <p className="mt-1 text-xs text-gray-500">
+                      <p className="mt-1 text-xs text-white/50">
                         {formatLabel(item.approvalStage)} stage
                       </p>
                     </div>
 
-                    <span className={`inline-flex w-fit rounded-full px-2.5 py-1 text-[10px] font-bold ${actionColors[item.action] || 'bg-gray-100 text-gray-700'}`}>
+                    <span className={`inline-flex w-fit rounded-full px-2.5 py-1 text-[10px] font-bold ${actionColors[item.action] || 'bg-white/10 text-white/75'}`}>
                       {formatLabel(item.action)}
                     </span>
                   </div>
 
                   <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
                     <div>
-                      <span className="text-gray-400">Action by</span>
-                      <p className="mt-1 font-semibold text-gray-800">
+                      <span className="text-white/40">Action by</span>
+                      <p className="mt-1 font-semibold text-white/85">
                         {item.actorName || 'User no longer available'}
                       </p>
                     </div>
 
                     <div>
-                      <span className="text-gray-400">Date and time</span>
-                      <p className="mt-1 font-semibold text-gray-800">
+                      <span className="text-white/40">Date and time</span>
+                      <p className="mt-1 font-semibold text-white/85">
                         {formatDateTime(item.createdAt)}
                       </p>
                     </div>
@@ -533,7 +533,7 @@ function ApprovalTimeline({
                         <StatusBadge value={item.previousStatus} />
                       )}
                       {item.previousStatus && item.newStatus && (
-                        <ArrowRight size={13} className="text-gray-400" />
+                        <ArrowRight size={13} className="text-white/40" />
                       )}
                       {item.newStatus && (
                         <StatusBadge value={item.newStatus} />
@@ -542,11 +542,11 @@ function ApprovalTimeline({
                   )}
 
                   {item.comments && (
-                    <div className="mt-3 rounded-lg bg-gray-50 p-3">
-                      <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                    <div className="mt-3 rounded-lg bg-white/[0.04] p-3">
+                      <p className="text-[10px] font-bold uppercase tracking-wide text-white/50">
                         Comments / Remarks
                       </p>
-                      <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-gray-700">
+                      <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-white/75">
                         {item.comments}
                       </p>
                     </div>
@@ -576,19 +576,19 @@ function ApprovalTimeline({
             <StatusBadge value={card.supervisorWorkStatus} />
           </div>
           {card.supervisorAssessedAt && (
-            <p className="mt-2 text-[11px] text-gray-600">
+            <p className="mt-2 text-[11px] text-white/65">
               Assessed: {formatDateTime(card.supervisorAssessedAt)}
             </p>
           )}
           {card.supervisorWorkAssessmentComments && (
-            <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-gray-700">
+            <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-white/75">
               {card.supervisorWorkAssessmentComments}
             </p>
           )}
         </div>
 
-        <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
-          <p className="text-xs font-bold text-gray-700">
+        <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
+          <p className="text-xs font-bold text-white/75">
             Current Job Card status
           </p>
           <div className="mt-2">
@@ -722,19 +722,19 @@ export default function ReportsPage() {
   ];
 
   return (
-    <main className="min-h-screen bg-[#f4f7f5]">
-      <header className="border-b border-gray-200 bg-white">
+    <main className="relative min-h-screen overflow-hidden bg-[#071b14] text-white">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#071b14]/85 backdrop-blur-2xl">
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 px-5 py-5 sm:flex-row sm:items-center lg:px-8">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-[#123d2b] to-[#1c5a40] text-white shadow-md">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-400/100/15 border border-emerald-300/20 text-white shadow-md">
               <BarChart3 size={23} />
             </div>
 
             <div>
-              <h1 className="text-xl font-bold text-gray-900">
+              <h1 className="text-xl font-bold text-white">
                 Welfare Reports & Analytics
               </h1>
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="mt-1 text-xs text-white/50">
                 Performance, operations, approvals and safety overview
               </p>
             </div>
@@ -744,7 +744,7 @@ export default function ReportsPage() {
             <button
               type="button"
               onClick={() => window.print()}
-              className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
+              className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.045] backdrop-blur-xl px-4 py-2.5 text-sm font-semibold text-white/75 transition hover:bg-white/[0.04]"
             >
               <Printer size={16} />
               Print report
@@ -764,7 +764,7 @@ export default function ReportsPage() {
       </header>
 
       <div className="mx-auto max-w-7xl space-y-7 px-5 py-7 lg:px-8">
-        <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#103624] via-[#155238] to-[#17644a] p-6 text-white shadow-lg sm:p-8">
+        <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#153d2d] via-[#102f24] to-[#10251e] p-6 text-white shadow-lg sm:p-8">
           <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-emerald-300/10 blur-3xl" />
 
           <div className="relative flex flex-col justify-between gap-5 md:flex-row md:items-center">
@@ -784,16 +784,16 @@ export default function ReportsPage() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm md:min-w-48">
+            <div className="rounded-xl border border-white/15 bg-white/[0.045] backdrop-blur-xl/10 p-4 backdrop-blur-sm md:min-w-48">
               <p className="text-xs text-emerald-100/70">
                 Work completion rate
               </p>
 
               <p className="mt-2 text-4xl font-bold">
-                {loading ? '—' : `${completionRate}%`}
+                {loading ? 'â€”' : `${completionRate}%`}
               </p>
 
-              <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/20">
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/[0.045] backdrop-blur-xl/20">
                 <div
                   className="h-full rounded-full bg-emerald-300 transition-all duration-500"
                   style={{ width: `${Math.min(completionRate, 100)}%` }}
@@ -803,14 +803,14 @@ export default function ReportsPage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-white/10 bg-white/[0.045] backdrop-blur-xl p-5 shadow-sm">
           <div className="mb-4 flex items-center gap-2">
-            <Filter size={17} className="text-emerald-700" />
-            <h3 className="font-bold text-gray-900">Report filters</h3>
+            <Filter size={17} className="text-emerald-300" />
+            <h3 className="font-bold text-white">Report filters</h3>
           </div>
 
           <div className="mb-5">
-            <p className="mb-2 text-xs font-semibold text-gray-600">
+            <p className="mb-2 text-xs font-semibold text-white/65">
               Quick date selection
             </p>
 
@@ -822,8 +822,8 @@ export default function ReportsPage() {
                   onClick={() => applyPreset(option.value)}
                   className={`rounded-lg border px-4 py-2 text-xs font-semibold transition ${
                     preset === option.value
-                      ? 'border-emerald-700 bg-emerald-700 text-white shadow-sm'
-                      : 'border-gray-200 bg-white text-gray-700 hover:border-emerald-500 hover:bg-emerald-50'
+                      ? 'border-emerald-700 bg-emerald-500 text-white shadow-sm'
+                      : 'border-white/10 bg-white/[0.045] backdrop-blur-xl text-white/75 hover:border-emerald-500 hover:bg-emerald-400/10'
                   }`}
                 >
                   {option.label}
@@ -835,8 +835,8 @@ export default function ReportsPage() {
                 onClick={() => applyPreset('custom')}
                 className={`rounded-lg border px-4 py-2 text-xs font-semibold transition ${
                   preset === 'custom'
-                    ? 'border-emerald-700 bg-emerald-700 text-white shadow-sm'
-                    : 'border-gray-200 bg-white text-gray-700 hover:border-emerald-500 hover:bg-emerald-50'
+                    ? 'border-emerald-700 bg-emerald-500 text-white shadow-sm'
+                    : 'border-white/10 bg-white/[0.045] backdrop-blur-xl text-white/75 hover:border-emerald-500 hover:bg-emerald-400/10'
                 }`}
               >
                 Custom Range
@@ -846,7 +846,7 @@ export default function ReportsPage() {
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-gray-600">
+              <span className="mb-1.5 block text-xs font-semibold text-white/65">
                 From date
               </span>
               <input
@@ -857,12 +857,12 @@ export default function ReportsPage() {
                   setPreset('custom');
                   setFrom(event.target.value);
                 }}
-                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                className="w-full rounded-lg border border-white/10 bg-white/[0.045] backdrop-blur-xl px-3 py-2.5 text-sm text-white/75 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
               />
             </label>
 
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-gray-600">
+              <span className="mb-1.5 block text-xs font-semibold text-white/65">
                 To date
               </span>
               <input
@@ -873,12 +873,12 @@ export default function ReportsPage() {
                   setPreset('custom');
                   setTo(event.target.value);
                 }}
-                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                className="w-full rounded-lg border border-white/10 bg-white/[0.045] backdrop-blur-xl px-3 py-2.5 text-sm text-white/75 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
               />
             </label>
 
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-gray-600">
+              <span className="mb-1.5 block text-xs font-semibold text-white/65">
                 Section
               </span>
               <input
@@ -886,7 +886,7 @@ export default function ReportsPage() {
                 value={section}
                 onChange={(event) => setSection(event.target.value)}
                 placeholder="All sections"
-                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                className="w-full rounded-lg border border-white/10 bg-white/[0.045] backdrop-blur-xl px-3 py-2.5 text-sm text-white/75 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
               />
             </label>
 
@@ -895,7 +895,7 @@ export default function ReportsPage() {
                 type="button"
                 onClick={() => void loadReports()}
                 disabled={loading || !from || !to || from > to}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <CalendarDays size={16} />
                 Apply filters
@@ -903,7 +903,7 @@ export default function ReportsPage() {
             </div>
           </div>
 
-          <p className="mt-3 text-[11px] text-gray-400">
+          <p className="mt-3 text-[11px] text-white/40">
             Select Yesterday or Last Week to see all Job Cards recorded
             during that period. Custom Range allows you to select any dates.
             Section filtering applies to the selected period.
@@ -932,9 +932,9 @@ export default function ReportsPage() {
         )}
 
         {loading && !data && (
-          <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-2xl border border-gray-200 bg-white">
+          <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-2xl border border-white/10 bg-white/[0.045] backdrop-blur-xl">
             <div className="h-9 w-9 animate-spin rounded-full border-4 border-emerald-700 border-t-transparent" />
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-white/50">
               Loading your reporting data...
             </p>
           </div>
@@ -945,16 +945,16 @@ export default function ReportsPage() {
             <section>
               <div className="mb-4 flex items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-bold text-gray-900">
+                  <h2 className="text-lg font-bold text-white">
                     Executive KPIs
                   </h2>
-                  <p className="mt-1 text-xs text-gray-500">
+                  <p className="mt-1 text-xs text-white/50">
                     Key performance indicators for the selected period
                   </p>
                 </div>
 
                 {loading && (
-                  <span className="text-xs text-emerald-700">Updating...</span>
+                  <span className="text-xs text-emerald-300">Updating...</span>
                 )}
               </div>
 
@@ -996,14 +996,14 @@ export default function ReportsPage() {
 
               <Panel title="Employee Performance" description="Job Card activity and work completion by employee" icon={Users}>
                 {employeePerformance.length === 0 ? (
-                  <div className="py-10 text-center text-sm text-gray-400">
+                  <div className="py-10 text-center text-sm text-white/40">
                     No employee Job Card activity found for this period.
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[480px] text-left text-xs">
                       <thead>
-                        <tr className="border-b border-gray-100 text-gray-500">
+                        <tr className="border-b border-white/10 text-white/50">
                           <th className="pb-3 font-semibold">Employee</th>
                           <th className="pb-3 text-center font-semibold">Jobs</th>
                           <th className="pb-3 text-center font-semibold">Completed</th>
@@ -1012,20 +1012,20 @@ export default function ReportsPage() {
                       </thead>
                       <tbody>
                         {employeePerformance.map((employee) => (
-                          <tr key={employee.employeeId} className="border-b border-gray-50 last:border-0">
+                          <tr key={employee.employeeId} className="border-b border-white/[0.06] last:border-0">
                             <td className="py-3 pr-3">
-                              <p className="font-semibold text-gray-800">{employee.employeeName}</p>
-                              <p className="mt-1 text-[10px] text-gray-400">
+                              <p className="font-semibold text-white/85">{employee.employeeName}</p>
+                              <p className="mt-1 text-[10px] text-white/40">
                                 {employee.employeeNumber}
-                                {employee.section ? ` · ${employee.section}` : ''}
+                                {employee.section ? ` Â· ${employee.section}` : ''}
                               </p>
                             </td>
-                            <td className="py-3 text-center font-semibold text-gray-700">{employee.totalJobCards}</td>
-                            <td className="py-3 text-center font-semibold text-emerald-700">{employee.completedJobCards}</td>
+                            <td className="py-3 text-center font-semibold text-white/75">{employee.totalJobCards}</td>
+                            <td className="py-3 text-center font-semibold text-emerald-300">{employee.completedJobCards}</td>
                             <td className="py-3 text-right">
-                              <span className="font-bold text-gray-900">{employee.completionRate}%</span>
-                              <div className="mt-1 ml-auto h-1.5 w-16 overflow-hidden rounded-full bg-gray-100">
-                                <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(employee.completionRate, 100)}%` }} />
+                              <span className="font-bold text-white">{employee.completionRate}%</span>
+                              <div className="mt-1 ml-auto h-1.5 w-16 overflow-hidden rounded-full bg-white/10">
+                                <div className="h-full rounded-full bg-emerald-400/100" style={{ width: `${Math.min(employee.completionRate, 100)}%` }} />
                               </div>
                             </td>
                           </tr>
@@ -1043,14 +1043,14 @@ export default function ReportsPage() {
               icon={FileCheck}
             >
               {jobCardFlow.length === 0 ? (
-                <div className="py-10 text-center text-sm text-gray-400">
+                <div className="py-10 text-center text-sm text-white/40">
                   No Job Cards found for the selected reporting period.
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[720px] text-left text-xs">
                     <thead>
-                      <tr className="border-b border-gray-200 text-gray-500">
+                      <tr className="border-b border-white/10 text-white/50">
                         <th className="px-3 py-3 font-semibold">Job Card</th>
                         <th className="px-3 py-3 font-semibold">Worker</th>
                         <th className="px-3 py-3 font-semibold">Job Date</th>
@@ -1063,29 +1063,29 @@ export default function ReportsPage() {
                       {jobCardFlow.map((card) => (
                         <tr
                           key={card.id}
-                          className="border-b border-gray-100 last:border-0 hover:bg-gray-50"
+                          className="border-b border-white/10 last:border-0 hover:bg-white/[0.04]"
                         >
                           <td className="px-3 py-3">
-                            <p className="font-bold text-gray-900">
+                            <p className="font-bold text-white">
                               {card.jobCardNumber}
                             </p>
                           </td>
                           <td className="px-3 py-3">
-                            <p className="font-semibold text-gray-800">
+                            <p className="font-semibold text-white/85">
                               {card.workerName}
                             </p>
-                            <p className="mt-1 text-[10px] text-gray-400">
+                            <p className="mt-1 text-[10px] text-white/40">
                               {card.employeeNumber}
                             </p>
                           </td>
-                          <td className="px-3 py-3 whitespace-nowrap text-gray-600">
+                          <td className="px-3 py-3 whitespace-nowrap text-white/65">
                             {formatDateTime(card.jobDate)}
                           </td>
                           <td className="px-3 py-3">
-                            <p className="font-medium text-gray-700">
+                            <p className="font-medium text-white/75">
                               {card.section || 'Not recorded'}
                             </p>
-                            <p className="mt-1 text-[10px] text-gray-400">
+                            <p className="mt-1 text-[10px] text-white/40">
                               {card.specificArea || 'Area not recorded'}
                             </p>
                           </td>
@@ -1096,7 +1096,7 @@ export default function ReportsPage() {
                             <button
                               type="button"
                               onClick={() => setSelectedJobCard(card)}
-                              className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-emerald-700 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-emerald-800"
+                              className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-emerald-500 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-emerald-400"
                             >
                               <Eye size={14} />
                               View Approval Flow
@@ -1110,7 +1110,7 @@ export default function ReportsPage() {
               )}
 
               {jobCardFlow.length > 0 && (
-                <p className="mt-4 text-[11px] text-gray-400">
+                <p className="mt-4 text-[11px] text-white/40">
                   Showing {jobCardFlow.length.toLocaleString()} Job Cards for the selected reporting period.
                 </p>
               )}
@@ -1125,8 +1125,8 @@ export default function ReportsPage() {
                       {formatNumber(kpis?.totalAssignments)}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-emerald-50 p-4">
-                    <p className="text-xs text-emerald-700">Completed assignments</p>
+                  <div className="rounded-xl bg-emerald-400/10 p-4">
+                    <p className="text-xs text-emerald-300">Completed assignments</p>
                     <p className="mt-2 text-2xl font-bold text-emerald-900">
                       {formatNumber(kpis?.completedAssignments)}
                     </p>
@@ -1173,16 +1173,16 @@ export default function ReportsPage() {
               </Panel>
             </section>
 
-            <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+            <section className="rounded-2xl border border-white/10 bg-white/[0.045] backdrop-blur-xl p-5 shadow-sm">
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                 <div>
-                  <h3 className="font-bold text-gray-900">Reporting period</h3>
-                  <p className="mt-1 text-xs text-gray-500">
+                  <h3 className="font-bold text-white">Reporting period</h3>
+                  <p className="mt-1 text-xs text-white/50">
                     All figures are based on the selected reporting filters.
                   </p>
                 </div>
-                <div className="flex items-center gap-2 text-xs text-gray-600">
-                  <CalendarDays size={15} className="text-emerald-700" />
+                <div className="flex items-center gap-2 text-xs text-white/65">
+                  <CalendarDays size={15} className="text-emerald-300" />
                   <span>{data.filters?.from} to {data.filters?.to}</span>
                 </div>
               </div>
@@ -1204,9 +1204,9 @@ export default function ReportsPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="approval-flow-title"
-            className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+            className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white/[0.045] backdrop-blur-xl shadow-2xl"
           >
-            <div className="flex items-start justify-between gap-4 border-b border-gray-200 bg-[#123d2b] px-5 py-4 text-white sm:px-6">
+            <div className="flex items-start justify-between gap-4 border-b border-white/10 bg-[#123d2b] px-5 py-4 text-white sm:px-6">
               <div>
                 <div className="flex items-center gap-2 text-emerald-200">
                   <History size={17} />
@@ -1218,7 +1218,7 @@ export default function ReportsPage() {
                   {selectedJobCard.jobCardNumber}
                 </h2>
                 <p className="mt-1 text-xs text-emerald-100/80">
-                  {selectedJobCard.workerName} · {selectedJobCard.employeeNumber}
+                  {selectedJobCard.workerName} Â· {selectedJobCard.employeeNumber}
                 </p>
               </div>
 
@@ -1226,7 +1226,7 @@ export default function ReportsPage() {
                 type="button"
                 onClick={() => setSelectedJobCard(null)}
                 aria-label="Close approval history"
-                className="rounded-lg p-2 text-white transition hover:bg-white/15"
+                className="rounded-lg p-2 text-white transition hover:bg-white/[0.045] backdrop-blur-xl/15"
               >
                 <X size={21} />
               </button>
@@ -1234,29 +1234,29 @@ export default function ReportsPage() {
 
             <div className="flex-1 space-y-6 overflow-y-auto p-5 sm:p-6">
               <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
+                <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-white/40">
                     Job date
                   </p>
-                  <p className="mt-1 text-sm font-semibold text-gray-800">
+                  <p className="mt-1 text-sm font-semibold text-white/85">
                     {formatDateTime(selectedJobCard.jobDate)}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
+                <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-white/40">
                     Work location
                   </p>
-                  <p className="mt-1 text-sm font-semibold text-gray-800">
+                  <p className="mt-1 text-sm font-semibold text-white/85">
                     {selectedJobCard.section || 'Not recorded'}
                   </p>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-white/50">
                     {selectedJobCard.specificArea || 'Area not recorded'}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-gray-400">
+                <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-white/40">
                     Current status
                   </p>
                   <div className="mt-2">
@@ -1266,47 +1266,47 @@ export default function ReportsPage() {
               </div>
 
               <section>
-                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-gray-900">
-                  <ClipboardList size={17} className="text-emerald-700" />
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-white">
+                  <ClipboardList size={17} className="text-emerald-300" />
                   Work submitted by employee
                 </h3>
 
-                <div className="grid gap-4 rounded-xl border border-gray-200 p-4 sm:grid-cols-2">
+                <div className="grid gap-4 rounded-xl border border-white/10 p-4 sm:grid-cols-2">
                   <div>
-                    <p className="text-xs font-semibold text-gray-500">
+                    <p className="text-xs font-semibold text-white/50">
                       Employee
                     </p>
-                    <p className="mt-1 text-sm font-semibold text-gray-900">
+                    <p className="mt-1 text-sm font-semibold text-white">
                       {selectedJobCard.workerName}
                     </p>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-white/50">
                       {selectedJobCard.designation || 'Designation not recorded'}
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-xs font-semibold text-gray-500">
+                    <p className="text-xs font-semibold text-white/50">
                       Submission date
                     </p>
-                    <p className="mt-1 text-sm font-semibold text-gray-900">
+                    <p className="mt-1 text-sm font-semibold text-white">
                       {formatDateTime(selectedJobCard.submittedAt)}
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-xs font-semibold text-gray-500">
-                      Morning work (7:00 AM – 12:00 PM)
+                    <p className="text-xs font-semibold text-white/50">
+                      Morning work (7:00 AM â€“ 12:00 PM)
                     </p>
-                    <p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-gray-700">
+                    <p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-white/75">
                       {selectedJobCard.morningWork || 'Not recorded'}
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-xs font-semibold text-gray-500">
-                      Afternoon work (1:00 PM – 4:00 PM)
+                    <p className="text-xs font-semibold text-white/50">
+                      Afternoon work (1:00 PM â€“ 4:00 PM)
                     </p>
-                    <p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-gray-700">
+                    <p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-white/75">
                       {selectedJobCard.afternoonWork || 'Not recorded'}
                     </p>
                   </div>
@@ -1325,49 +1325,49 @@ export default function ReportsPage() {
               </section>
 
               <section>
-                <h3 className="mb-4 flex items-center gap-2 text-sm font-bold text-gray-900">
-                  <History size={17} className="text-emerald-700" />
+                <h3 className="mb-4 flex items-center gap-2 text-sm font-bold text-white">
+                  <History size={17} className="text-emerald-300" />
                   Approval history and timeline
                 </h3>
 
                 <ApprovalTimeline card={selectedJobCard} />
               </section>
 
-              <section className="rounded-xl border border-gray-200 p-4">
-                <h3 className="mb-3 text-sm font-bold text-gray-900">
+              <section className="rounded-xl border border-white/10 p-4">
+                <h3 className="mb-3 text-sm font-bold text-white">
                   Recorded approval details
                 </h3>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-white/50">
                       Supervisor
                     </p>
-                    <p className="mt-1 text-sm font-semibold text-gray-900">
+                    <p className="mt-1 text-sm font-semibold text-white">
                       {selectedJobCard.supervisorName || 'Not recorded'}
                     </p>
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-white/50">
                       {formatDateTime(selectedJobCard.supervisorApprovedAt)}
                     </p>
                     {selectedJobCard.supervisorComments && (
-                      <p className="mt-2 whitespace-pre-wrap text-xs text-gray-600">
+                      <p className="mt-2 whitespace-pre-wrap text-xs text-white/65">
                         {selectedJobCard.supervisorComments}
                       </p>
                     )}
                   </div>
 
                   <div>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-white/50">
                       Head of Department
                     </p>
-                    <p className="mt-1 text-sm font-semibold text-gray-900">
+                    <p className="mt-1 text-sm font-semibold text-white">
                       {selectedJobCard.hodName || 'Not recorded'}
                     </p>
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-white/50">
                       {formatDateTime(selectedJobCard.hodApprovedAt)}
                     </p>
                     {selectedJobCard.hodComments && (
-                      <p className="mt-2 whitespace-pre-wrap text-xs text-gray-600">
+                      <p className="mt-2 whitespace-pre-wrap text-xs text-white/65">
                         {selectedJobCard.hodComments}
                       </p>
                     )}
@@ -1376,8 +1376,8 @@ export default function ReportsPage() {
               </section>
             </div>
 
-            <div className="flex items-center justify-between gap-3 border-t border-gray-200 bg-gray-50 px-5 py-3 sm:px-6">
-              <p className="text-[11px] text-gray-500">
+            <div className="flex items-center justify-between gap-3 border-t border-white/10 bg-white/[0.04] px-5 py-3 sm:px-6">
+              <p className="text-[11px] text-white/50">
                 {selectedJobCard.approvalHistory?.length || 0} recorded history events
               </p>
 
@@ -1424,3 +1424,4 @@ export default function ReportsPage() {
     </main>
   );
 }
+

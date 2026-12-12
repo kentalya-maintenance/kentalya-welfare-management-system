@@ -22,6 +22,8 @@ import {
   Pencil,
   UserX,
   UserCheck,
+  ArrowUpRight,
+  Sparkles,
 } from 'lucide-react';
 
 type Employee = {
@@ -55,6 +57,9 @@ const emptyForm: EmployeeForm = {
   email: '',
   phone: '',
 };
+
+const inputClass =
+  'w-full rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3 text-sm text-white outline-none placeholder:text-white/30 transition focus:border-emerald-400/50 focus:bg-white/[0.09] focus:ring-4 focus:ring-emerald-400/10';
 
 export default function EmployeesPage() {
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -176,9 +181,7 @@ export default function EmployeesPage() {
         method: isEditing ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
-          isEditing
-            ? { id: editingId, ...form }
-            : form,
+          isEditing ? { id: editingId, ...form } : form,
         ),
       });
 
@@ -207,9 +210,7 @@ export default function EmployeesPage() {
       await loadEmployees();
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Could not save employee.',
+        err instanceof Error ? err.message : 'Could not save employee.',
       );
     } finally {
       setSaving(false);
@@ -257,7 +258,6 @@ export default function EmployeesPage() {
       }
 
       setMessage(data.message || `Employee ${actionLabel}d successfully.`);
-
       await loadEmployees();
     } catch (err) {
       setError(
@@ -277,50 +277,85 @@ export default function EmployeesPage() {
   const inactiveCount = employees.length - activeCount;
 
   return (
-    <main className="min-h-screen bg-slate-50">
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <Link
-          href="/dashboard"
-          className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-emerald-700"
-        >
-          <ArrowLeft size={17} />
-          Back to Dashboard
-        </Link>
+    <main className="relative min-h-screen overflow-hidden bg-[#071b14] text-white selection:bg-emerald-400/30">
 
-        <div className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-          <div>
-            <div className="mb-2 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-emerald-700">
-              <Users size={17} />
-              Staff Management
-            </div>
+      {/* Background atmosphere */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -left-40 -top-40 h-[500px] w-[500px] rounded-full bg-emerald-500/15 blur-[130px]" />
+        <div className="absolute -right-40 top-40 h-[550px] w-[550px] rounded-full bg-teal-400/10 blur-[150px]" />
+        <div className="absolute bottom-0 left-1/3 h-[400px] w-[400px] rounded-full bg-green-700/10 blur-[130px]" />
+        <div
+          className="absolute inset-0 opacity-[0.035]"
+          style={{
+            backgroundImage:
+              'radial-gradient(rgba(255,255,255,0.8) 1px, transparent 1px)',
+            backgroundSize: '24px 24px',
+          }}
+        />
+      </div>
 
-            <h1 className="text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">
-              Employee Directory
-            </h1>
+      <div className="relative z-10 mx-auto max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
 
-            <p className="mt-2 text-slate-500">
-              Register and manage employees for Welfare Job Cards.
-            </p>
+        {/* Navigation */}
+        <div className="mb-9 flex flex-wrap items-center justify-between gap-4">
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-white/65 backdrop-blur-xl transition hover:border-emerald-300/30 hover:bg-white/10 hover:text-emerald-200"
+          >
+            <ArrowLeft size={17} />
+            Back to Dashboard
+          </Link>
+
+          <div className="flex items-center gap-2 text-xs text-emerald-200/50">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]" />
+            Welfare Management System
           </div>
-
-          {canEdit && (
-            <button
-              onClick={openNewForm}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 font-bold text-white shadow-lg shadow-emerald-900/15 transition hover:bg-emerald-800"
-            >
-              <Plus size={19} />
-              Add Employee
-            </button>
-          )}
         </div>
 
+        {/* Page heading */}
+        <section className="relative mb-8 overflow-hidden rounded-[2rem] border border-white/15 bg-gradient-to-br from-white/[0.12] via-white/[0.06] to-white/[0.025] p-7 shadow-2xl shadow-black/20 backdrop-blur-2xl sm:p-9">
+          <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-emerald-400/15 blur-[90px]" />
+
+          <div className="relative flex flex-col justify-between gap-7 sm:flex-row sm:items-center">
+            <div>
+              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-400/10 px-3.5 py-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-100">
+                <Sparkles size={13} />
+                Staff Management
+              </div>
+
+              <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-5xl">
+                Employee <span className="font-serif font-normal italic text-emerald-300">Directory</span>
+              </h1>
+
+              <p className="mt-4 max-w-xl text-sm leading-7 text-emerald-50/55">
+                Register, maintain and manage employee information for
+                Welfare operations and Job Card activities.
+              </p>
+            </div>
+
+            {canEdit && (
+              <button
+                type="button"
+                onClick={openNewForm}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-300/20 bg-emerald-400/15 px-5 py-3.5 text-sm font-bold text-emerald-100 shadow-lg shadow-emerald-950/20 transition hover:-translate-y-0.5 hover:bg-emerald-400/25"
+              >
+                <Plus size={19} />
+                Add Employee
+                <ArrowUpRight size={16} />
+              </button>
+            )}
+          </div>
+        </section>
+
+        {/* Notifications */}
         {message && (
-          <div className="mb-5 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800">
-            <CheckCircle2 size={19} />
-            {message}
+          <div className="mb-5 flex items-center gap-3 rounded-2xl border border-emerald-300/20 bg-emerald-400/10 p-4 text-sm font-medium text-emerald-100 backdrop-blur-xl">
+            <CheckCircle2 size={19} className="shrink-0 text-emerald-300" />
+            <span>{message}</span>
             <button
+              type="button"
               onClick={() => setMessage('')}
-              className="ml-auto"
+              className="ml-auto rounded-lg p-1 hover:bg-white/10"
               aria-label="Dismiss message"
             >
               <X size={17} />
@@ -329,79 +364,99 @@ export default function EmployeesPage() {
         )}
 
         {error && (
-          <div className="mb-5 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700">
-            <AlertCircle size={19} />
+          <div className="mb-5 flex items-center gap-3 rounded-2xl border border-rose-300/20 bg-rose-400/10 p-4 text-sm font-medium text-rose-100 backdrop-blur-xl">
+            <AlertCircle size={19} className="shrink-0 text-rose-300" />
             {error}
           </div>
         )}
 
-        <div className="mb-7 grid gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-slate-500">
-                Total Employees
-              </span>
-              <Users className="text-emerald-700" size={21} />
-            </div>
-            <p className="mt-3 text-3xl font-black text-slate-900">
-              {employees.length}
-            </p>
-          </div>
+        {/* Statistics */}
+        <section className="mb-9 grid gap-4 sm:grid-cols-3">
+          {[
+            {
+              label: 'Total Employees',
+              value: employees.length,
+              icon: Users,
+              color: 'text-white/80',
+              background: 'bg-white/10',
+            },
+            {
+              label: 'Active Employees',
+              value: activeCount,
+              icon: CheckCircle2,
+              color: 'text-emerald-300',
+              background: 'bg-emerald-400/10',
+            },
+            {
+              label: 'Inactive Employees',
+              value: inactiveCount,
+              icon: UserRound,
+              color: 'text-amber-300',
+              background: 'bg-amber-400/10',
+            },
+          ].map((stat) => {
+            const Icon = stat.icon;
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-slate-500">
-                Active Employees
-              </span>
-              <CheckCircle2 className="text-emerald-700" size={21} />
-            </div>
-            <p className="mt-3 text-3xl font-black text-slate-900">
-              {activeCount}
-            </p>
-          </div>
+            return (
+              <div
+                key={stat.label}
+                className="rounded-2xl border border-white/10 bg-white/[0.055] p-5 shadow-xl shadow-black/10 backdrop-blur-2xl transition hover:-translate-y-1 hover:bg-white/[0.08]"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-white/45">
+                    {stat.label}
+                  </span>
+                  <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${stat.background} ${stat.color}`}>
+                    <Icon size={21} />
+                  </div>
+                </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-slate-500">
-                Inactive Employees
-              </span>
-              <UserRound className="text-slate-400" size={21} />
-            </div>
-            <p className="mt-3 text-3xl font-black text-slate-900">
-              {inactiveCount}
-            </p>
-          </div>
-        </div>
+                <p className="mt-5 text-3xl font-bold tracking-tight text-white">
+                  {stat.value}
+                </p>
+                <p className="mt-1 text-xs text-white/30">
+                  Employee records
+                </p>
+              </div>
+            );
+          })}
+        </section>
 
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-col gap-4 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between">
+        {/* Employee register */}
+        <section className="overflow-hidden rounded-[1.7rem] border border-white/10 bg-white/[0.055] shadow-2xl shadow-black/20 backdrop-blur-2xl">
+
+          <div className="flex flex-col gap-5 border-b border-white/10 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
             <div>
-              <h2 className="text-lg font-extrabold text-slate-900">
-                Registered Employees
+              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-300/60">
+                Employee records
+              </p>
+              <h2 className="mt-2 text-2xl font-semibold text-white">
+                Registered <span className="font-serif italic text-emerald-300">Employees</span>
               </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Employee records available for job card assignment.
+              <p className="mt-1 text-xs text-white/40">
+                Employee records available for Job Card assignment.
               </p>
             </div>
 
             <div className="flex gap-2">
               <div className="relative flex-1 sm:w-72">
                 <Search
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/35"
                   size={18}
                 />
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Search employees..."
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-3 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                  className="w-full rounded-xl border border-white/10 bg-white/[0.06] py-3 pl-10 pr-3 text-sm text-white outline-none placeholder:text-white/30 transition focus:border-emerald-400/50 focus:ring-4 focus:ring-emerald-400/10"
                 />
               </div>
 
               <button
+                type="button"
                 onClick={() => void loadEmployees()}
                 disabled={loading}
-                className="rounded-xl border border-slate-200 p-3 text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+                className="rounded-xl border border-white/10 bg-white/[0.06] p-3 text-white/60 transition hover:bg-white/10 hover:text-emerald-300 disabled:opacity-50"
                 title="Refresh employees"
               >
                 <RefreshCw
@@ -413,29 +468,31 @@ export default function EmployeesPage() {
           </div>
 
           {loading ? (
-            <div className="p-16 text-center text-slate-500">
-              <RefreshCw className="mx-auto mb-3 animate-spin" size={25} />
-              Loading employees...
+            <div className="p-16 text-center text-white/50">
+              <RefreshCw className="mx-auto mb-4 animate-spin text-emerald-300" size={27} />
+              <p className="text-sm">Loading employee records...</p>
             </div>
           ) : filteredEmployees.length === 0 ? (
             <div className="px-6 py-16 text-center">
-              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
+              <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-300/20 bg-emerald-400/10 text-emerald-300">
                 <Users size={30} />
               </div>
-              <h3 className="text-lg font-bold text-slate-900">
-                {search
-                  ? 'No matching employees'
-                  : 'No employees registered yet'}
+
+              <h3 className="text-xl font-semibold text-white">
+                {search ? 'No matching employees' : 'No employees registered yet'}
               </h3>
-              <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
+
+              <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-white/40">
                 {search
                   ? 'Try another name, P/No., designation or department.'
                   : 'Start by registering your first employee. Their details will be available when creating Welfare Job Cards.'}
               </p>
+
               {!search && canEdit && (
                 <button
+                  type="button"
                   onClick={openNewForm}
-                  className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-800"
+                  className="mt-6 inline-flex items-center gap-2 rounded-xl border border-emerald-300/20 bg-emerald-400/15 px-5 py-3 text-sm font-bold text-emerald-100 transition hover:bg-emerald-400/25"
                 >
                   <Plus size={18} />
                   Register First Employee
@@ -445,29 +502,29 @@ export default function EmployeesPage() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1050px] text-left">
-                <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500">
+                <thead className="border-b border-white/10 bg-white/[0.035] text-[10px] font-semibold uppercase tracking-[0.15em] text-emerald-100/45">
                   <tr>
-                    <th className="px-6 py-4">Employee</th>
-                    <th className="px-6 py-4">P/No.</th>
-                    <th className="px-6 py-4">Designation</th>
-                    <th className="px-6 py-4">Department</th>
-                    <th className="px-6 py-4">Section</th>
-                    <th className="px-6 py-4">Status</th>
+                    <th className="px-6 py-5">Employee</th>
+                    <th className="px-6 py-5">P/No.</th>
+                    <th className="px-6 py-5">Designation</th>
+                    <th className="px-6 py-5">Department</th>
+                    <th className="px-6 py-5">Section</th>
+                    <th className="px-6 py-5">Status</th>
                     {(canEdit || canManageStatus) && (
-                      <th className="px-6 py-4 text-center">Actions</th>
+                      <th className="px-6 py-5 text-center">Actions</th>
                     )}
                   </tr>
                 </thead>
 
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-white/[0.07]">
                   {filteredEmployees.map((employee) => (
                     <tr
                       key={employee.id}
-                      className="transition hover:bg-slate-50/80"
+                      className="transition hover:bg-white/[0.045]"
                     >
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 font-bold text-emerald-800">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-300/15 bg-emerald-400/10 text-sm font-bold text-emerald-200">
                             {employee.fullName
                               .split(' ')
                               .map((part) => part[0])
@@ -475,44 +532,48 @@ export default function EmployeesPage() {
                               .join('')
                               .toUpperCase()}
                           </div>
+
                           <div>
-                            <p className="font-bold text-slate-900">
+                            <p className="font-semibold text-white">
                               {employee.fullName}
                             </p>
-                            <p className="text-xs text-slate-500">
+                            <p className="mt-1 text-[10px] text-white/35">
                               Employee ID: {employee.id}
                             </p>
                           </div>
                         </div>
                       </td>
 
-                      <td className="px-6 py-4 text-sm font-semibold text-slate-700">
+                      <td className="px-6 py-4 text-sm font-semibold text-emerald-100/80">
                         {employee.employeeNumber}
                       </td>
 
-                      <td className="px-6 py-4 text-sm text-slate-600">
+                      <td className="px-6 py-4 text-sm text-white/55">
                         {employee.designation}
                       </td>
 
-                      <td className="px-6 py-4 text-sm text-slate-600">
+                      <td className="px-6 py-4 text-sm text-white/55">
                         {employee.department || '—'}
                       </td>
 
-                      <td className="px-6 py-4 text-sm text-slate-600">
+                      <td className="px-6 py-4 text-sm text-white/55">
                         {employee.section || '—'}
                       </td>
 
                       <td className="px-6 py-4">
                         <span
-                          className={`rounded-full px-3 py-1 text-xs font-bold ${
+                          className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide ${
                             employee.status === 'active'
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : 'bg-slate-100 text-slate-500'
+                              ? 'border-emerald-300/20 bg-emerald-400/10 text-emerald-200'
+                              : 'border-white/10 bg-white/[0.05] text-white/45'
                           }`}
                         >
-                          {employee.status === 'active'
-                            ? 'Active'
-                            : 'Inactive'}
+                          <span className={`h-1.5 w-1.5 rounded-full ${
+                            employee.status === 'active'
+                              ? 'bg-emerald-400'
+                              : 'bg-white/30'
+                          }`} />
+                          {employee.status === 'active' ? 'Active' : 'Inactive'}
                         </span>
                       </td>
 
@@ -524,9 +585,9 @@ export default function EmployeesPage() {
                                 type="button"
                                 onClick={() => openEditForm(employee)}
                                 title={`Edit ${employee.fullName}`}
-                                className="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-bold text-blue-700 transition hover:bg-blue-100"
+                                className="inline-flex items-center gap-2 rounded-lg border border-blue-300/20 bg-blue-400/10 px-3 py-2 text-xs font-bold text-blue-200 transition hover:bg-blue-400/20"
                               >
-                                <Pencil size={15} />
+                                <Pencil size={14} />
                                 Edit
                               </button>
                             )}
@@ -534,30 +595,25 @@ export default function EmployeesPage() {
                             {canManageStatus && (
                               <button
                                 type="button"
-                                onClick={() =>
-                                  void changeEmployeeStatus(employee)
-                                }
+                                onClick={() => void changeEmployeeStatus(employee)}
                                 disabled={changingStatusId !== null}
                                 title={
                                   employee.status === 'active'
                                     ? 'Deactivate employee'
                                     : 'Reactivate employee'
                                 }
-                                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                                className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
                                   employee.status === 'active'
-                                    ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
-                                    : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                    ? 'border-rose-300/20 bg-rose-400/10 text-rose-200 hover:bg-rose-400/20'
+                                    : 'border-emerald-300/20 bg-emerald-400/10 text-emerald-200 hover:bg-emerald-400/20'
                                 }`}
                               >
                                 {changingStatusId === employee.id ? (
-                                  <RefreshCw
-                                    size={15}
-                                    className="animate-spin"
-                                  />
+                                  <RefreshCw size={14} className="animate-spin" />
                                 ) : employee.status === 'active' ? (
-                                  <UserX size={15} />
+                                  <UserX size={14} />
                                 ) : (
-                                  <UserCheck size={15} />
+                                  <UserCheck size={14} />
                                 )}
 
                                 {changingStatusId === employee.id
@@ -577,203 +633,231 @@ export default function EmployeesPage() {
             </div>
           )}
 
-          <div className="border-t border-slate-100 px-5 py-4 text-xs text-slate-500">
-            Showing {filteredEmployees.length} of {employees.length} employees
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-5 py-4 text-xs text-white/35">
+            <span>
+              Showing {filteredEmployees.length} of {employees.length} employees
+            </span>
+            <span className="text-emerald-200/40">
+              Kentalya Welfare Records
+            </span>
           </div>
         </section>
-      </div>
 
-      {showForm && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm">
-          <div className="my-auto w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-6 py-5">
-              <div>
-                <h2 className="text-xl font-black text-slate-900">
-                  {editingId !== null ? 'Edit Employee' : 'Register Employee'}
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  Enter the employee&apos;s official details.
-                </p>
-              </div>
+        {/* Registration / Edit modal */}
+        {showForm && (
+          <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#020b07]/80 p-4 backdrop-blur-xl">
+            <div className="my-auto w-full max-w-2xl overflow-hidden rounded-[1.7rem] border border-white/15 bg-[#10291f] shadow-2xl shadow-black/50">
 
-              <button
-                onClick={closeForm}
-                className="rounded-xl p-2 text-slate-500 hover:bg-slate-200"
-                aria-label="Close form"
-              >
-                <X size={21} />
-              </button>
-            </div>
-
-            <form onSubmit={saveEmployee} className="space-y-5 p-6">
-              <div className="grid gap-5 sm:grid-cols-2">
+              <div className="relative flex items-center justify-between border-b border-white/10 bg-white/[0.035] px-6 py-6">
                 <div>
-                  <label className="mb-2 block text-sm font-bold text-slate-700">
-                    P/No. *
-                  </label>
-                  <input
-                    required
-                    maxLength={50}
-                    value={form.employeeNumber}
-                    onChange={(event) =>
-                      updateField('employeeNumber', event.target.value)
-                    }
-                    placeholder="e.g. KG0936"
-                    className="w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
-                  />
+                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-300/60">
+                    Employee information
+                  </p>
+
+                  <h2 className="text-2xl font-semibold text-white">
+                    {editingId !== null ? 'Edit ' : 'Register '}
+                    <span className="font-serif italic text-emerald-300">
+                      Employee
+                    </span>
+                  </h2>
+
+                  <p className="mt-2 text-xs text-white/40">
+                    Enter the employee&apos;s official details.
+                  </p>
                 </div>
 
-                <div>
-                  <label className="mb-2 block text-sm font-bold text-slate-700">
-                    Full Name *
-                  </label>
-                  <input
-                    required
-                    maxLength={255}
-                    value={form.fullName}
-                    onChange={(event) =>
-                      updateField('fullName', event.target.value)
-                    }
-                    placeholder="Employee full name"
-                    className="w-full rounded-xl border border-slate-200 px-4 py-3 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-bold text-slate-700">
-                    Designation *
-                  </label>
-                  <div className="relative">
-                    <BriefcaseBusiness
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                      size={17}
-                    />
-                    <input
-                      required
-                      maxLength={255}
-                      value={form.designation}
-                      onChange={(event) =>
-                        updateField('designation', event.target.value)
-                      }
-                      placeholder="e.g. Welfare Officer"
-                      className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-4 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-bold text-slate-700">
-                    Department
-                  </label>
-                  <div className="relative">
-                    <Building2
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                      size={17}
-                    />
-                    <input
-                      value={form.department}
-                      readOnly
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-slate-600 outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-bold text-slate-700">
-                    Section
-                  </label>
-                  <div className="relative">
-                    <MapPin
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                      size={17}
-                    />
-                    <input
-                      maxLength={255}
-                      value={form.section}
-                      onChange={(event) =>
-                        updateField('section', event.target.value)
-                      }
-                      placeholder="Work section"
-                      className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-4 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-bold text-slate-700">
-                    Phone Number
-                  </label>
-                  <div className="relative">
-                    <Phone
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                      size={17}
-                    />
-                    <input
-                      maxLength={50}
-                      value={form.phone}
-                      onChange={(event) =>
-                        updateField('phone', event.target.value)
-                      }
-                      placeholder="Phone number"
-                      className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-4 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
-                    />
-                  </div>
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="mb-2 block text-sm font-bold text-slate-700">
-                    Email Address
-                  </label>
-                  <div className="relative">
-                    <Mail
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                      size={17}
-                    />
-                    <input
-                      type="email"
-                      maxLength={255}
-                      value={form.email}
-                      onChange={(event) =>
-                        updateField('email', event.target.value)
-                      }
-                      placeholder="employee@company.com"
-                      className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-4 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex flex-col-reverse justify-end gap-3 border-t border-slate-100 pt-5 sm:flex-row">
                 <button
                   type="button"
                   onClick={closeForm}
                   disabled={saving}
-                  className="rounded-xl border border-slate-200 px-5 py-3 font-bold text-slate-600 hover:bg-slate-50"
+                  className="rounded-xl border border-white/10 bg-white/[0.06] p-2.5 text-white/55 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
+                  aria-label="Close form"
                 >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-6 py-3 font-bold text-white shadow-lg shadow-emerald-900/15 transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {saving ? (
-                    <RefreshCw size={18} className="animate-spin" />
-                  ) : (
-                    <Save size={18} />
-                  )}
-                  {saving
-                    ? 'Saving...'
-                    : editingId !== null
-                      ? 'Update Employee'
-                      : 'Save Employee'}
+                  <X size={21} />
                 </button>
               </div>
-            </form>
+
+              <form onSubmit={saveEmployee} className="space-y-6 p-6">
+
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-2 block text-xs font-semibold text-emerald-100/70">
+                      P/No. *
+                    </label>
+                    <input
+                      required
+                      maxLength={50}
+                      value={form.employeeNumber}
+                      onChange={(event) =>
+                        updateField('employeeNumber', event.target.value)
+                      }
+                      placeholder="e.g. KG0936"
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-xs font-semibold text-emerald-100/70">
+                      Full Name *
+                    </label>
+                    <input
+                      required
+                      maxLength={255}
+                      value={form.fullName}
+                      onChange={(event) =>
+                        updateField('fullName', event.target.value)
+                      }
+                      placeholder="Employee full name"
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-xs font-semibold text-emerald-100/70">
+                      Designation *
+                    </label>
+                    <div className="relative">
+                      <BriefcaseBusiness
+                        className="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-300/45"
+                        size={17}
+                      />
+                      <input
+                        required
+                        maxLength={255}
+                        value={form.designation}
+                        onChange={(event) =>
+                          updateField('designation', event.target.value)
+                        }
+                        placeholder="e.g. Welfare Officer"
+                        className={`${inputClass} pl-10`}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-xs font-semibold text-emerald-100/70">
+                      Department
+                    </label>
+                    <div className="relative">
+                      <Building2
+                        className="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-300/45"
+                        size={17}
+                      />
+                      <input
+                        value={form.department}
+                        readOnly
+                        className="w-full rounded-xl border border-white/10 bg-white/[0.035] py-3 pl-10 pr-4 text-sm text-white/50 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-xs font-semibold text-emerald-100/70">
+                      Section
+                    </label>
+                    <div className="relative">
+                      <MapPin
+                        className="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-300/45"
+                        size={17}
+                      />
+                      <input
+                        maxLength={255}
+                        value={form.section}
+                        onChange={(event) =>
+                          updateField('section', event.target.value)
+                        }
+                        placeholder="Work section"
+                        className={`${inputClass} pl-10`}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-2 block text-xs font-semibold text-emerald-100/70">
+                      Phone Number
+                    </label>
+                    <div className="relative">
+                      <Phone
+                        className="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-300/45"
+                        size={17}
+                      />
+                      <input
+                        maxLength={50}
+                        value={form.phone}
+                        onChange={(event) =>
+                          updateField('phone', event.target.value)
+                        }
+                        placeholder="Phone number"
+                        className={`${inputClass} pl-10`}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="mb-2 block text-xs font-semibold text-emerald-100/70">
+                      Email Address
+                    </label>
+                    <div className="relative">
+                      <Mail
+                        className="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-300/45"
+                        size={17}
+                      />
+                      <input
+                        type="email"
+                        maxLength={255}
+                        value={form.email}
+                        onChange={(event) =>
+                          updateField('email', event.target.value)
+                        }
+                        placeholder="employee@company.com"
+                        className={`${inputClass} pl-10`}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-col-reverse justify-end gap-3 border-t border-white/10 pt-5 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={closeForm}
+                    disabled={saving}
+                    className="rounded-xl border border-white/10 bg-white/[0.05] px-5 py-3 text-sm font-semibold text-white/65 transition hover:bg-white/10 disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-300/20 bg-emerald-400/15 px-6 py-3 text-sm font-bold text-emerald-100 shadow-lg shadow-emerald-950/20 transition hover:bg-emerald-400/25 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {saving ? (
+                      <RefreshCw size={18} className="animate-spin" />
+                    ) : (
+                      <Save size={18} />
+                    )}
+
+                    {saving
+                      ? 'Saving...'
+                      : editingId !== null
+                        ? 'Update Employee'
+                        : 'Save Employee'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+
+        {/* Footer */}
+        <footer className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-white/10 py-6 text-xs text-white/30 sm:flex-row">
+          <div className="flex items-center gap-2">
+            <Users size={15} className="text-emerald-300/60" />
+            Kentalya PLC · Welfare Management System
+          </div>
+          <span>Employee Directory</span>
+        </footer>
+      </div>
     </main>
   );
 }

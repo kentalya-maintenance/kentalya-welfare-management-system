@@ -1,4 +1,4 @@
-
+﻿
 import { NextRequest, NextResponse } from 'next/server';
 import {
   and,
@@ -577,9 +577,10 @@ export async function GET() {
         .filter((record) => record.jobCardId === card.id)
         .map((record) => ({
           ...record,
-          actorName:
-            approverNames.get(record.actorUserId) ||
-            `Account ${record.actorUserId}`,
+          actorName: record.actorUserId !== null
+            ? approverNames.get(record.actorUserId) ||
+              `Account ${record.actorUserId}`
+            : 'Unknown account',
         }));
 
       return {
@@ -1130,3 +1131,4 @@ export async function PATCH(request: NextRequest) {
     );
   }
 }
+

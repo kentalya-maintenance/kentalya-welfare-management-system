@@ -13,6 +13,8 @@ import {
   XCircle,
   Send,
   RefreshCw,
+  ShieldCheck,
+  BriefcaseBusiness,
 } from 'lucide-react';
 
 type Delegate = {
@@ -84,14 +86,14 @@ function getDelegateLabel(role: string) {
   const normalized = normalizeRole(role);
 
   if (normalized === 'director') return 'Select Another Director';
+
   if (
     ['head_of_department', 'hod', 'department_head'].includes(normalized)
   ) {
     return 'Select Senior Supervisor';
   }
-  if (normalized === 'senior_supervisor') {
-    return 'Select Supervisor';
-  }
+
+  if (normalized === 'senior_supervisor') return 'Select Supervisor';
 
   return 'Select Delegate';
 }
@@ -175,7 +177,7 @@ export default function OutOfOfficePage() {
   }, []);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -276,84 +278,174 @@ export default function OutOfOfficePage() {
     (item) => item.isDelegatedToMe,
   );
 
+  const activeDelegations = delegations.filter(
+    (item) => item.status === 'active',
+  ).length;
+
+  const inputClass =
+    'w-full rounded-xl border border-white/10 bg-[#0b2119] px-4 py-3 text-sm text-white placeholder:text-white/35 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20';
+
+  const panelClass =
+    'rounded-2xl border border-white/10 bg-white/[0.045] shadow-xl shadow-black/10 backdrop-blur-xl';
+
   return (
-    <main className="min-h-screen bg-slate-50">
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+    <main className="relative min-h-screen overflow-hidden bg-[#071b14] text-white">
+      <div
+        aria-hidden
+        className="pointer-events-none fixed -left-32 top-20 h-96 w-96 rounded-full bg-emerald-500/10 blur-3xl"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none fixed -right-32 bottom-0 h-96 w-96 rounded-full bg-teal-500/10 blur-3xl"
+      />
+
+      <div className="relative mx-auto max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
         <Link
           href="/dashboard"
-          className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-emerald-800"
+          className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-white/60 transition hover:text-emerald-300"
         >
           <ArrowLeft size={18} />
           Back to Dashboard
         </Link>
 
-        <div className="mb-8 rounded-2xl bg-emerald-900 p-6 text-white shadow-sm sm:p-8">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <section className="relative mb-8 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#153d2d] via-[#102f24] to-[#091d15] p-6 shadow-2xl shadow-black/20 sm:p-9">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full bg-emerald-400/15 blur-3xl"
+          />
+
+          <div className="relative flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
             <div>
-              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-white/15">
-                <CalendarDays size={26} />
+              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-400/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-emerald-200">
+                <ShieldCheck size={14} />
+                Approval authority
+              </span>
+
+              <div className="mt-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-white/10 text-emerald-200">
+                <CalendarDays size={27} />
               </div>
 
-              <h1 className="text-2xl font-bold sm:text-3xl">
+              <h1 className="mt-5 text-2xl font-bold tracking-tight text-white sm:text-3xl">
                 Out of Office / Delegate Approval
               </h1>
 
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-emerald-100">
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-emerald-100/75">
                 Arrange temporary approval delegation during your absence.
                 Delegations must follow the authorised approval hierarchy.
               </p>
             </div>
 
             <button
-              onClick={loadData}
+              type="button"
+              onClick={() => void loadData()}
               disabled={loading}
-              className="inline-flex items-center justify-center gap-2 self-start rounded-lg border border-white/30 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/10 disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 self-start rounded-xl border border-white/15 bg-white/[0.06] px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/10 disabled:opacity-50"
             >
-              <RefreshCw size={16} />
+              <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
               Refresh
             </button>
           </div>
-        </div>
+        </section>
 
         {message && (
-          <div className="mb-5 flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800">
+          <div className="mb-5 flex items-start gap-3 rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-4 text-sm text-emerald-200">
             <CheckCircle2 size={20} className="shrink-0" />
-            {message}
+            <p>{message}</p>
           </div>
         )}
 
         {error && (
-          <div className="mb-5 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          <div className="mb-5 flex items-start gap-3 rounded-xl border border-rose-400/20 bg-rose-400/10 p-4 text-sm text-rose-200">
             <XCircle size={20} className="shrink-0" />
-            {error}
+            <p>{error}</p>
           </div>
         )}
 
         {loading ? (
-          <div className="flex items-center justify-center rounded-xl border border-slate-200 bg-white py-16">
-            <Loader2 className="mr-3 animate-spin text-emerald-800" />
-            <span className="text-sm text-slate-600">
+          <div className={`${panelClass} flex items-center justify-center py-20`}>
+            <Loader2 className="mr-3 animate-spin text-emerald-300" />
+            <span className="text-sm text-white/60">
               Loading delegation records...
             </span>
           </div>
         ) : (
           <>
+            <section className="mb-8 grid gap-4 sm:grid-cols-3">
+              <div className={`${panelClass} p-5`}>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-medium text-white/50">
+                      Total delegations
+                    </p>
+                    <p className="mt-2 text-3xl font-bold text-white">
+                      {delegations.length}
+                    </p>
+                  </div>
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-300">
+                    <CalendarDays size={21} />
+                  </div>
+                </div>
+              </div>
+
+              <div className={`${panelClass} p-5`}>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-medium text-white/50">
+                      Active delegations
+                    </p>
+                    <p className="mt-2 text-3xl font-bold text-white">
+                      {activeDelegations}
+                    </p>
+                  </div>
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-400/10 text-blue-300">
+                    <CheckCircle2 size={21} />
+                  </div>
+                </div>
+              </div>
+
+              <div className={`${panelClass} p-5`}>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-medium text-white/50">
+                      Delegations received
+                    </p>
+                    <p className="mt-2 text-3xl font-bold text-white">
+                      {receivedDelegations.length}
+                    </p>
+                  </div>
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-400/10 text-violet-300">
+                    <UserRound size={21} />
+                  </div>
+                </div>
+              </div>
+            </section>
+
             {canCreate && (
-              <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div className="mb-6">
-                  <h2 className="text-lg font-bold text-slate-900">
-                    Create New Delegation
-                  </h2>
-                  <p className="mt-1 text-sm text-slate-500">
+              <section className={`${panelClass} mb-8 overflow-hidden`}>
+                <div className="border-b border-white/10 px-6 py-5 sm:px-7">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-300">
+                      <BriefcaseBusiness size={20} />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-bold text-white">
+                        Create New Delegation
+                      </h2>
+                      <p className="mt-1 text-xs text-white/50">
+                        Set the authorised delegate and delegation period.
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mt-4 text-sm leading-6 text-emerald-200/80">
                     {getDelegationInstruction(currentRole)}
                   </p>
                 </div>
 
-                <form onSubmit={handleSubmit} className="space-y-5">
+                <form onSubmit={handleSubmit} className="space-y-5 p-6 sm:p-7">
                   <div>
                     <label
                       htmlFor="delegate"
-                      className="mb-2 block text-sm font-semibold text-slate-700"
+                      className="mb-2 block text-sm font-semibold text-white/80"
                     >
                       {getDelegateLabel(currentRole)}
                     </label>
@@ -365,7 +457,7 @@ export default function OutOfOfficePage() {
                         setDelegateUserId(event.target.value)
                       }
                       required
-                      className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
+                      className={inputClass}
                     >
                       <option value="">Select an eligible delegate</option>
 
@@ -380,7 +472,7 @@ export default function OutOfOfficePage() {
                     </select>
 
                     {delegates.length === 0 && (
-                      <p className="mt-2 text-xs text-amber-700">
+                      <p className="mt-2 text-xs text-amber-300">
                         No eligible active delegate accounts were found.
                       </p>
                     )}
@@ -390,7 +482,7 @@ export default function OutOfOfficePage() {
                     <div>
                       <label
                         htmlFor="startDate"
-                        className="mb-2 block text-sm font-semibold text-slate-700"
+                        className="mb-2 block text-sm font-semibold text-white/80"
                       >
                         Start Date
                       </label>
@@ -401,14 +493,14 @@ export default function OutOfOfficePage() {
                         value={startDate}
                         onChange={(event) => setStartDate(event.target.value)}
                         required
-                        className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
+                        className={inputClass}
                       />
                     </div>
 
                     <div>
                       <label
                         htmlFor="endDate"
-                        className="mb-2 block text-sm font-semibold text-slate-700"
+                        className="mb-2 block text-sm font-semibold text-white/80"
                       >
                         End Date
                       </label>
@@ -420,7 +512,7 @@ export default function OutOfOfficePage() {
                         value={endDate}
                         onChange={(event) => setEndDate(event.target.value)}
                         required
-                        className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
+                        className={inputClass}
                       />
                     </div>
                   </div>
@@ -428,7 +520,7 @@ export default function OutOfOfficePage() {
                   <div>
                     <label
                       htmlFor="reason"
-                      className="mb-2 block text-sm font-semibold text-slate-700"
+                      className="mb-2 block text-sm font-semibold text-white/80"
                     >
                       Reason
                     </label>
@@ -440,20 +532,25 @@ export default function OutOfOfficePage() {
                       onChange={(event) => setReason(event.target.value)}
                       placeholder="Enter the reason for delegating approval..."
                       required
-                      className="w-full resize-y rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
+                      className={`${inputClass} resize-y`}
                     />
                   </div>
 
-                  <div className="rounded-lg bg-amber-50 p-4 text-sm leading-6 text-amber-900">
-                    The selected delegate will be authorised to act on your
-                    behalf during the specified dates. This delegation does not
-                    transfer your entire account permissions.
+                  <div className="rounded-xl border border-amber-300/15 bg-amber-400/[0.07] p-4 text-sm leading-6 text-amber-100/80">
+                    <p className="font-semibold text-amber-200">
+                      Important information
+                    </p>
+                    <p className="mt-1">
+                      The selected delegate will be authorised to act on your
+                      behalf during the specified dates. This delegation does
+                      not transfer your entire account permissions.
+                    </p>
                   </div>
 
                   <button
                     type="submit"
                     disabled={saving || delegates.length === 0}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-800 px-6 py-3 text-sm font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {saving ? (
                       <Loader2 size={18} className="animate-spin" />
@@ -468,65 +565,65 @@ export default function OutOfOfficePage() {
             )}
 
             {!canCreate && (
-              <div className="mb-8 rounded-xl border border-blue-200 bg-blue-50 p-5 text-sm text-blue-900">
+              <div className="mb-8 rounded-xl border border-blue-400/20 bg-blue-400/10 p-5 text-sm leading-6 text-blue-100">
                 You can view approval delegations assigned to you here. Your
                 account is not authorised to create new delegations.
               </div>
             )}
 
-            <section className="mb-8">
-              <div className="mb-4 flex items-center justify-between">
+            <section className="mb-9">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-bold text-slate-900">
+                  <h2 className="text-xl font-bold text-white">
                     Delegations I Created
                   </h2>
-                  <p className="text-sm text-slate-500">
+                  <p className="mt-1 text-sm text-white/50">
                     Approval authority you have delegated to others.
                   </p>
                 </div>
 
-                <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-800">
+                <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1.5 text-sm font-bold text-emerald-200">
                   {myDelegations.length}
                 </span>
               </div>
 
               {myDelegations.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-                  You have not created any delegations.
+                <div className={`${panelClass} border-dashed p-9 text-center`}>
+                  <UserRound size={28} className="mx-auto text-white/30" />
+                  <p className="mt-3 text-sm text-white/55">
+                    You have not created any delegations.
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-4">
                   {myDelegations.map((item) => (
-                    <div
-                      key={item.id}
-                      className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-                    >
+                    <div key={item.id} className={`${panelClass} p-5 sm:p-6`}>
                       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div>
                           <div className="flex items-center gap-2">
                             <UserRound
                               size={19}
-                              className="text-emerald-800"
+                              className="text-emerald-300"
                             />
 
-                            <h3 className="font-bold text-slate-900">
+                            <h3 className="font-bold text-white">
                               {item.delegate?.fullName ||
                                 item.delegate?.username ||
                                 'Unknown delegate'}
                             </h3>
                           </div>
 
-                          <p className="mt-1 text-sm text-slate-500">
+                          <p className="mt-1 text-sm text-white/50">
                             {item.delegate?.designation ||
                               formatRole(item.delegate?.role || 'Delegate')}
                           </p>
                         </div>
 
                         <span
-                          className={`inline-flex w-fit items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
+                          className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold ${
                             item.status === 'active'
-                              ? 'bg-green-100 text-green-800'
-                              : 'bg-slate-100 text-slate-600'
+                              ? 'border-emerald-400/20 bg-emerald-400/10 text-emerald-200'
+                              : 'border-white/10 bg-white/10 text-white/55'
                           }`}
                         >
                           {item.status === 'active' ? (
@@ -539,35 +636,38 @@ export default function OutOfOfficePage() {
                         </span>
                       </div>
 
-                      <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-                        <div className="rounded-lg bg-slate-50 p-3">
-                          <p className="text-xs text-slate-500">Start Date</p>
-                          <p className="mt-1 font-semibold text-slate-800">
+                      <div className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
+                        <div className="rounded-xl border border-white/10 bg-white/[0.035] p-4">
+                          <p className="text-xs text-white/45">Start Date</p>
+                          <p className="mt-1 font-semibold text-white">
                             {formatDate(item.startDate)}
                           </p>
                         </div>
 
-                        <div className="rounded-lg bg-slate-50 p-3">
-                          <p className="text-xs text-slate-500">End Date</p>
-                          <p className="mt-1 font-semibold text-slate-800">
+                        <div className="rounded-xl border border-white/10 bg-white/[0.035] p-4">
+                          <p className="text-xs text-white/45">End Date</p>
+                          <p className="mt-1 font-semibold text-white">
                             {formatDate(item.endDate)}
                           </p>
                         </div>
                       </div>
 
                       {item.reason && (
-                        <p className="mt-3 text-sm text-slate-600">
-                          <span className="font-semibold">Reason:</span>{' '}
+                        <p className="mt-4 text-sm leading-6 text-white/65">
+                          <span className="font-semibold text-white/85">
+                            Reason:
+                          </span>{' '}
                           {item.reason}
                         </p>
                       )}
 
                       {item.status === 'active' && (
-                        <div className="mt-4 border-t border-slate-100 pt-4">
+                        <div className="mt-5 border-t border-white/10 pt-4">
                           <button
-                            onClick={() => cancelDelegation(item.id)}
+                            type="button"
+                            onClick={() => void cancelDelegation(item.id)}
                             disabled={cancellingId === item.id}
-                            className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                            className="inline-flex items-center gap-2 rounded-xl border border-rose-400/20 bg-rose-400/[0.06] px-4 py-2.5 text-sm font-semibold text-rose-200 transition hover:bg-rose-400/15 disabled:opacity-50"
                           >
                             {cancellingId === item.id ? (
                               <Loader2 size={16} className="animate-spin" />
@@ -586,41 +686,41 @@ export default function OutOfOfficePage() {
             </section>
 
             <section>
-              <div className="mb-4 flex items-center justify-between">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-bold text-slate-900">
+                  <h2 className="text-xl font-bold text-white">
                     Delegations Assigned to Me
                   </h2>
-                  <p className="text-sm text-slate-500">
+                  <p className="mt-1 text-sm text-white/50">
                     Approval authority delegated to your account.
                   </p>
                 </div>
 
-                <span className="rounded-full bg-blue-100 px-3 py-1 text-sm font-semibold text-blue-800">
+                <span className="rounded-full border border-blue-400/20 bg-blue-400/10 px-3 py-1.5 text-sm font-bold text-blue-200">
                   {receivedDelegations.length}
                 </span>
               </div>
 
               {receivedDelegations.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-                  No one has delegated approval authority to you.
+                <div className={`${panelClass} border-dashed p-9 text-center`}>
+                  <ShieldCheck size={28} className="mx-auto text-white/30" />
+                  <p className="mt-3 text-sm text-white/55">
+                    No one has delegated approval authority to you.
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-4">
                   {receivedDelegations.map((item) => (
-                    <div
-                      key={item.id}
-                      className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-                    >
+                    <div key={item.id} className={`${panelClass} p-5 sm:p-6`}>
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
-                          <p className="font-bold text-slate-900">
+                          <p className="font-bold text-white">
                             {item.delegator?.fullName ||
                               item.delegator?.username ||
                               'Unknown delegator'}
                           </p>
 
-                          <p className="mt-1 text-sm text-slate-500">
+                          <p className="mt-1 text-sm text-white/50">
                             {formatRole(
                               item.delegatorRole ||
                                 item.delegator?.role ||
@@ -630,36 +730,93 @@ export default function OutOfOfficePage() {
                         </div>
 
                         <span
-                          className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${
+                          className={`w-fit rounded-full border px-3 py-1.5 text-xs font-semibold ${
                             item.status === 'active'
-                              ? 'bg-green-100 text-green-800'
-                              : 'bg-slate-100 text-slate-600'
+                              ? 'border-emerald-400/20 bg-emerald-400/10 text-emerald-200'
+                              : 'border-white/10 bg-white/10 text-white/55'
                           }`}
                         >
                           {item.status === 'active' ? 'Active' : 'Cancelled'}
                         </span>
                       </div>
 
-                      <div className="mt-4 flex flex-wrap gap-5 text-sm text-slate-600">
-                        <span className="inline-flex items-center gap-2">
-                          <CalendarDays size={16} />
-                          {formatDate(item.startDate)} –{' '}
-                          {formatDate(item.endDate)}
-                        </span>
+                      <div className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
+                        <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.035] p-4">
+                          <CalendarDays
+                            size={18}
+                            className="mt-0.5 text-emerald-300"
+                          />
+                          <div>
+                            <p className="text-xs text-white/45">
+                              Delegation period
+                            </p>
+                            <p className="mt-1 font-semibold text-white">
+                              {formatDate(item.startDate)} –{' '}
+                              {formatDate(item.endDate)}
+                            </p>
+                          </div>
+                        </div>
 
-                        <span className="inline-flex items-center gap-2">
-                          <Clock size={16} />
-                          {item.reason || 'No reason provided'}
-                        </span>
+                        <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.035] p-4">
+                          <Clock
+                            size={18}
+                            className="mt-0.5 text-emerald-300"
+                          />
+                          <div>
+                            <p className="text-xs text-white/45">Reason</p>
+                            <p className="mt-1 font-medium leading-5 text-white/80">
+                              {item.reason || 'No reason provided'}
+                            </p>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   ))}
                 </div>
               )}
             </section>
+
+            <footer className="mt-12 border-t border-white/10 py-6 text-center text-xs text-white/35">
+              Kentalya PLC · Welfare Management System
+            </footer>
           </>
         )}
       </div>
+
+      <style jsx global>{`
+        input,
+        textarea,
+        select {
+          color: #ffffff !important;
+          -webkit-text-fill-color: #ffffff !important;
+          caret-color: #ffffff !important;
+          color-scheme: dark !important;
+        }
+
+        input::placeholder,
+        textarea::placeholder {
+          color: rgba(255, 255, 255, 0.45) !important;
+          -webkit-text-fill-color: rgba(255, 255, 255, 0.45) !important;
+          opacity: 1 !important;
+        }
+
+        select option {
+          color: #ffffff !important;
+          background-color: #10251e !important;
+        }
+
+        input[type='date']::-webkit-calendar-picker-indicator {
+          filter: invert(1);
+        }
+
+        input:-webkit-autofill,
+        input:-webkit-autofill:hover,
+        input:-webkit-autofill:focus,
+        textarea:-webkit-autofill {
+          -webkit-text-fill-color: #ffffff !important;
+          transition: background-color 9999s ease-in-out 0s;
+        }
+      `}</style>
     </main>
   );
 }
